@@ -1,0 +1,9 @@
+node_modules/
+web/node_modules/
+artifacts/
+cache/
+web/dist/
+.env
+web/.env
+*.log
+.DS_Store
