@@ -1,0 +1,84 @@
+# Round
+
+**Savings circles that keep their promises.** Built on QIE mainnet for QIE Hackathon 3.0.
+
+Rotating savings circles are one of the most widely used financial tools in the world. Nigerians call them ajo or esusu, Mexicans call them tandas, Ghanaians call them susu, Filipinos call them paluwagan, and they are also known as hui, kye and chit funds. N people each pay a fixed amount every period, and one of them takes the whole pot each period, in turns.
+
+They have one known flaw. A member who has already collected the pot can stop paying, and the members at the end of the line lose money they have already paid in. Round fixes that flaw with a contract on QIE.
+
+## How Round works
+
+1. **Invite by QIE ID.** The creator lists members by name (`ada.qie`, `kofi.qie`, …). The contract resolves each name on-chain against QIE ID's record stores and fixes that list as the payout order.
+2. **Everyone posts a deposit** in QUSDC (one period's share by default, up to three). The circle starts when the last member joins. If someone doesn't join in time, anyone can cancel and every deposit is refundable.
+3. **Pay each period.** When the last share for a period arrives, the contract pays the whole pot to that period's member automatically.
+4. **After the deadline, anyone can call `settle`.** Missed shares are drawn from the defaulters' deposits so the pot is paid in full.
+5. **Take your deposit back** when the last pot has been paid.
+
+Nobody holds the money: not the creator, and not Round. Funds sit in the contract and move only by these rules.
+
+### The default rules
+
+| Situation | What the contract does |
+|---|---|
+| Miss **before** your turn | Your deposit covers your share so today's pot is whole. Your own pot later refills your deposit (net settlement). No default is recorded. |
+| Miss **after** your turn | Your deposit is forfeited to the members you owe, and a default is recorded against your wallet on-chain. |
+| Deposit runs out before your turn | The uncovered shortfall is held back from your own pot and paid to the members you shorted. |
+| Deposit runs out after your turn | The pot is short. A default is on your public record, and circles that turn away defaulters will refuse you. |
+
+### Reputation
+
+Round keeps an on-chain record for every wallet: `circlesJoined`, `circlesCompleted`, `onTimePayments`, `missedPayments` and `defaults`. Anyone can read it with `reputation(address)`, and a circle can refuse wallets that have a recorded default (`blockDefaulters`).
+
+## QIE integration
+
+| Component | How Round uses it |
+|---|---|
+| **QUSDC** (`0x3F43DA82eC9A4f5285F10FaF1F26EcA7319E5DA5`, 6 decimals) | All contributions, deposits and pots. |
+| **QIE ID** | The contract resolves names on-chain with `resolveCurrency(name, "qie")`, checking the free-name store (`0x8777d01d509D0eA71FB38F88F79867da558d5018`) first and then the paid-name store (`0xCFBcBCA93c607590b211c81C7DBcdbd7eD6CC6ED`). The app does reverse lookups through QIE's public MCP endpoint. |
+| **QIE Wallet** | Detected through EIP-6963 (`me.qiewallet`), then `window.qie`. Every approval and payment is signed in the member's wallet. The app switches to or adds chain 1990. |
+| **QIEDEX** | Members short on QUSDC are linked straight to swap QIE for QUSDC. |
+| **Trust** | See the note below. |
+
+**A note on QIE trust scores.** We checked QIE's docs, the QIE ID app, the partner portal and the QIE MCP server. In Nov 2026 the QIE ID trust score cannot be read or written by third-party apps, and qie.digital lists "Trust Scores 2.0" for Dec 2026. So Round:
+- handles defaults by forfeiting deposits only, and writes its own reputation record on-chain;
+- shows each invitee a transparent **trust signal** in the app: holds a QIE ID (+30), QIE transaction history (up to +30, from the explorer API), circles completed on Round (up to +40), minus 40 per recorded Round default. The creator can sort the payout order by it, because earlier turns are effectively loans from everyone after them.
+
+When QIE opens trust scores to apps, the signal will switch to them.
+
+## Repository
+
+```
+contracts/Round.sol           the protocol (one contract, many circles)
+contracts/mocks/Mocks.sol     test-only QUSDC and QIE ID record stores
+test/Round.test.js            21 tests, including a randomized conservation check
+scripts/deploy.js             mainnet deployment (chain 1990)
+scripts/local-demo.js         local end-to-end fixture
+web/                          the app (Vite + React + ethers v6)
+```
+
+## Run it
+
+```bash
+npm install --legacy-peer-deps
+npx hardhat test
+
+# deploy to QIE mainnet (needs a little QIE for gas)
+PRIVATE_KEY=0x... npx hardhat run scripts/deploy.js --network qie
+
+# app
+cd web && npm install --legacy-peer-deps
+echo "VITE_ROUND_ADDRESS=0x<deployed address>" > .env
+npm run dev
+```
+
+The Hardhat config compiles with the `solc` npm package, so no compiler download is needed.
+
+## Deployed
+
+- Network: QIE mainnet (chain 1990)
+- Round contract: _see `DEPLOYMENT.md`_
+- App: _see `DEPLOYMENT.md`_
+
+## License
+
+MIT
