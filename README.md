@@ -1,8 +1,8 @@
 # Round
 
-**Savings circles that keep their promises.** Built on QIE mainnet for QIE Hackathon 3.0.
+**Savings circles that enforce themselves.** Built on QIE mainnet for QIE Hackathon 3.0.
 
-Rotating savings circles are one of the most widely used financial tools in the world. Nigerians call them ajo or esusu, Mexicans call them tandas, Ghanaians call them susu, Filipinos call them paluwagan, and they are also known as hui, kye and chit funds. N people each pay a fixed amount every period, and one of them takes the whole pot each period, in turns.
+Rotating savings circles are one of the most widely used financial tools in the world, on every continent. N people each pay a fixed amount every period, and one of them takes the whole pot each period, in turns.
 
 They have one known flaw. A member who has already collected the pot can stop paying, and the members at the end of the line lose money they have already paid in. Round fixes that flaw with a contract on QIE.
 

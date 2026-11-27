@@ -137,11 +137,10 @@ function Landing() {
     <main>
       <section className="hero">
         <div className="hero-copy">
-          <h1>Savings circles that keep their promises.</h1>
+          <h1>Savings circles that enforce themselves.</h1>
           <p className="lede">
-            Ajo, tanda, susu, hui, chit fund, paluwagan: everyone pays in, one person takes the pot each
-            turn. Round runs the circle on QIE, so the people who wait their turn are paid as surely as the
-            person who goes first.
+            Everyone pays in, one person takes the pot each turn. Round runs the circle as a contract on QIE,
+            so the people who wait their turn are paid as surely as the person who goes first.
           </p>
           <div className="row">
             <a className="btn btn-red" href="#/new">Start a circle</a>
@@ -329,7 +328,7 @@ function Create({ wallet }) {
       <form className="create" onSubmit={submit}>
         <label className="field">
           <span>Name of the circle</span>
-          <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Family ajo, December" maxLength={60} />
+          <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="December savings circle" maxLength={60} />
         </label>
 
         <fieldset className="field">

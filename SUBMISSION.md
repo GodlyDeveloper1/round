@@ -6,7 +6,7 @@
 
 ## Problem
 
-Rotating savings circles (ajo, esusu, tanda, susu, hui, kye, chit fund, paluwagan) let groups of people save and borrow without a bank. Every member pays a fixed amount each period, and one member takes the whole pot each period, in turns. They are used on every continent, and for many people they are the only credit available.
+Rotating savings circles let groups of people save and borrow without a bank. Every member pays a fixed amount each period, and one member takes the whole pot each period, in turns. They are used on every continent, and for many people they are the only credit available.
 
 They break in one predictable way. A member who has already collected the pot stops paying, and the people at the end of the line, who have paid in every period, come up short. Because of this, people only join circles with people they know well, and organisers who hold the cash become a single point of failure.
 
@@ -44,5 +44,5 @@ A circle of 10 members running weekly makes at least 10 joins and 100 contributi
 
 - Use QIE ID trust scores (2.0) for entry gates and payout order once they're open to apps.
 - QIE ID trust bonds as an optional deposit.
-- Bid-style circles, where members bid for early turns, as practised in chit funds.
+- Bid-style circles, where members bid for early turns, a common variant of savings circles.
 - Reminders before each deadline.

@@ -6,10 +6,8 @@
   --ink: #000000;
   --paper: #FFFFFF;
   --line: 4px;
-  --wide: "wdth" 125;
   --gut: clamp(20px, 4vw, 56px);
-  font-family: "Archivo", system-ui, sans-serif;
-  font-variation-settings: "wdth" 100;
+  font-family: "Montserrat", system-ui, sans-serif;
   color: var(--ink);
   background: var(--paper);
   -webkit-font-smoothing: antialiased;
@@ -18,7 +16,7 @@
 body { margin: 0; font-size: 18px; line-height: 1.5; }
 a { color: inherit; text-decoration-thickness: 2px; text-underline-offset: 3px; }
 :focus-visible { outline: 4px solid var(--blue); outline-offset: 3px; }
-h1, h2, h3 { margin: 0; font-variation-settings: var(--wide); font-weight: 900; line-height: 0.98; letter-spacing: -0.01em; }
+h1, h2, h3 { margin: 0; font-weight: 900; line-height: 1; letter-spacing: -0.03em; }
 p { margin: 0; }
 
 /* ── header ── */
@@ -29,7 +27,7 @@ p { margin: 0; }
   background: var(--paper);
   border-bottom: var(--line) solid var(--ink);
 }
-.mark { display: flex; align-items: center; gap: 10px; text-decoration: none; font-variation-settings: var(--wide); font-weight: 900; font-size: 26px; }
+.mark { display: flex; align-items: center; gap: 10px; text-decoration: none; font-weight: 900; font-size: 26px; }
 .bar nav { display: flex; gap: 22px; margin-right: auto; }
 .bar nav a { text-decoration: none; font-weight: 600; }
 .bar nav a:hover { text-decoration: underline; }
@@ -41,8 +39,7 @@ p { margin: 0; }
   display: inline-flex; align-items: center; justify-content: center;
   min-height: 48px; padding: 10px 20px;
   border: var(--line) solid var(--ink); border-radius: 0;
-  font: inherit; font-weight: 800; font-variation-settings: "wdth" 112;
-  text-decoration: none; cursor: pointer; background: var(--paper); color: var(--ink);
+  font: inherit; font-weight: 800; text-decoration: none; cursor: pointer; background: var(--paper); color: var(--ink);
   transition: transform .08s ease;
 }
 .btn:active:not(:disabled) { transform: translate(2px, 2px); }
@@ -68,9 +65,9 @@ input, select {
 .lede { margin: 28px 0 32px; max-width: 34em; font-size: 20px; }
 .hero-ring { justify-self: center; width: min(100%, 640px); }
 .ring { width: 100%; height: auto; display: block; overflow: visible; }
-.ring { font-family: "Archivo", system-ui, sans-serif; }
-.ring-label { font-family: "Archivo", system-ui, sans-serif; font-variation-settings: "wdth" 110; font-weight: 800; fill: var(--ink); }
-.pot-text { font-family: "Archivo", system-ui, sans-serif; font-variation-settings: var(--wide); font-weight: 900; fill: var(--paper); }
+.ring { font-family: "Montserrat", system-ui, sans-serif; }
+.ring-label { font-family: "Montserrat", system-ui, sans-serif; font-weight: 800; fill: var(--ink); }
+.pot-text { font-family: "Montserrat", system-ui, sans-serif; font-weight: 900; fill: var(--paper); }
 .pot { transition: transform .9s cubic-bezier(.5, 0, .2, 1); transform-box: view-box; }
 .slice path { transition: fill .35s ease; }
 @media (prefers-reduced-motion: reduce) { .pot, .slice path { transition: none; } }
@@ -90,22 +87,22 @@ input, select {
 .how li::before {
   content: counter(step); display: grid; place-items: center;
   width: 56px; height: 56px; border-radius: 50%; border: var(--line) solid var(--ink);
-  font-variation-settings: var(--wide); font-weight: 900; font-size: 26px;
+  font-weight: 900; font-size: 26px;
 }
 .how li:nth-child(1)::before { background: var(--red); color: var(--paper); }
 .how li:nth-child(2)::before { background: var(--yellow); }
 .how li:nth-child(3)::before { background: var(--blue); color: var(--paper); }
 .how li:nth-child(4)::before { background: var(--paper); }
-.how h3 { font-size: 22px; font-variation-settings: "wdth" 115; }
+.how h3 { font-size: 22px; }
 
 .rules dl { display: grid; grid-template-columns: minmax(180px, 280px) 1fr; margin: 0; border-top: var(--line) solid var(--ink); }
 .rules dt, .rules dd { margin: 0; padding: 18px 0; border-bottom: 2px solid var(--ink); }
-.rules dt { font-weight: 800; font-variation-settings: "wdth" 115; padding-right: 24px; }
+.rules dt { font-weight: 800; padding-right: 24px; }
 .rules dd { max-width: 40em; }
 
 .stack ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; max-width: 980px; }
 .stack li { display: grid; grid-template-columns: 180px 1fr; gap: 24px; padding: 16px 0; border-bottom: 2px solid var(--ink); }
-.stack li strong { font-variation-settings: "wdth" 115; font-weight: 900; }
+.stack li strong { font-weight: 900; }
 
 .foot { display: flex; gap: 28px; flex-wrap: wrap; padding: 28px var(--gut); background: var(--ink); color: var(--paper); }
 
@@ -122,7 +119,7 @@ input, select {
 .create { display: grid; gap: 28px; min-width: 0; }
 .create-preview { position: sticky; top: 100px; display: grid; gap: 12px; }
 .field { display: grid; gap: 8px; border: 0; padding: 0; margin: 0; min-width: 0; }
-.field > span, .field > legend { font-weight: 800; font-variation-settings: "wdth" 112; padding: 0; }
+.field > span, .field > legend { font-weight: 800; padding: 0; }
 .hint { max-width: 40em; }
 .hint.small { font-size: 15px; }
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
@@ -155,7 +152,7 @@ input, select {
 .actions { display: grid; gap: 12px; }
 
 .sched { width: 100%; border-collapse: collapse; border: var(--line) solid var(--ink); font-variant-numeric: tabular-nums; }
-.sched caption { text-align: left; font-weight: 900; font-variation-settings: var(--wide); font-size: 22px; margin-bottom: 10px; }
+.sched caption { text-align: left; font-weight: 900; font-size: 22px; margin-bottom: 10px; }
 .sched th, .sched td { text-align: left; padding: 10px 12px; border-bottom: 2px solid var(--ink); }
 .sched th { background: var(--ink); color: var(--paper); font-weight: 700; }
 .sched tr.now td { background: var(--yellow); }
@@ -175,7 +172,7 @@ input, select {
 .mine { list-style: none; padding: 0; margin: 0; display: grid; gap: 0; max-width: 760px; border-top: var(--line) solid var(--ink); }
 .mine a { display: grid; gap: 2px; padding: 16px 0; border-bottom: 2px solid var(--ink); text-decoration: none; }
 .mine a:hover strong { text-decoration: underline; }
-.mine strong { font-size: 22px; font-variation-settings: "wdth" 115; }
+.mine strong { font-size: 22px; }
 
 @media (max-width: 900px) {
   .hero, .circle-body, .create-wrap { grid-template-columns: 1fr; }

@@ -8,7 +8,7 @@ async function main() {
   const round = await (await ethers.getContractFactory("Round")).deploy(token, free, paid);
   await free.set("ada.qie", a.address); await free.set("kofi.qie", b.address); await paid.set("mei.qie", c.address);
   for (const s of [a, b, c]) { await token.mint(s.address, 100_000000n); await token.connect(s).approve(round, ethers.MaxUint256); }
-  await round.createCircle("Family ajo, December", ["ada.qie", "kofi.qie", "mei.qie"], [ethers.ZeroAddress, ethers.ZeroAddress, ethers.ZeroAddress],
+  await round.createCircle("December savings circle", ["ada.qie", "kofi.qie", "mei.qie"], [ethers.ZeroAddress, ethers.ZeroAddress, ethers.ZeroAddress],
     { contribution: 5_000000n, periodLength: 604800, joinWindow: 86400, depositMultiplier: 1, blockDefaulters: true });
   for (const s of [a, b, c]) await round.connect(s).join(1);
   for (const s of [a, b, c]) await round.connect(s).contribute(1);
