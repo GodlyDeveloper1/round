@@ -28,7 +28,7 @@ export const qusdcRead = new Contract(QUSDC, erc20Abi, read);
 
 export const fmt = (v) => {
   const n = Number(formatUnits(v ?? 0n, QUSDC_DECIMALS));
-  return n.toLocaleString(undefined, { maximumFractionDigits: 2 });
+  return n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 };
 export const toUnits = (s) => parseUnits(String(s || "0"), QUSDC_DECIMALS);
 export const short = (a) => (a ? `${a.slice(0, 6)}…${a.slice(-4)}` : "");
