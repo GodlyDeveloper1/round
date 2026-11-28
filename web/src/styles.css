@@ -139,7 +139,8 @@ button, input, select { font: inherit; color: inherit; }
 .phone { width: 340px; max-width: 100%; background: var(--ink); border-radius: 52px; padding: 14px; }
 .phone-screen { background: var(--card); border-radius: 40px; padding: 30px 22px 24px; display: flex; flex-direction: column; align-items: center; gap: 16px; }
 .phone-title { font-size: 15px; }
-.phone .dial-v { font-size: 36px; }
+.phone .dial-v { font-size: 30px; }
+.phone .dial-centre { padding: 0 16%; }
 .dark { background: var(--ink); color: #fff; }
 .split { display: flex; flex-wrap: wrap; gap: 48px; padding-top: 88px; padding-bottom: 88px; }
 .split h2 { flex: 1 1 420px; font-size: 46px; font-weight: 800; letter-spacing: -0.04em; line-height: 1.05; }

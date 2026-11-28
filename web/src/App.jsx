@@ -211,11 +211,11 @@ function HeroPhone() {
         <strong className="phone-title">December circle</strong>
         <Dial members={members} current={turn} size={240} label="Payout dial demo">
           <span className="dial-k">This week's pot</span>
-          <span className="dial-v"><CountUp value={15} /></span>
+          <span className="dial-v"><CountUp value={1500} /></span>
           <span className="dial-u">QUSDC</span>
         </Dial>
         <span key={turn} className="chip-accent pop">{names[turn]} collects this week</span>
-        <span className="pill pill-ink pill-block">Pay 5.00 QUSDC</span>
+        <span className="pill pill-ink pill-block">Pay 500.00 QUSDC</span>
       </div>
     </div>
   );
@@ -264,7 +264,7 @@ function PinnedRotation() {
           <Dial members={members} current={turn < n ? turn : -1} size={420} label="Six-member circle advancing as you scroll">
             <span className="dial-k">{turn < n ? `Turn ${turn + 1} of ${n}` : "Circle complete"}</span>
             <span className="dial-v">{turn < n ? DEMO_NAMES[turn] : "Done"}</span>
-            <span className="dial-u">{turn < n ? "collects 60.00 QUSDC" : "deposits returned"}</span>
+            <span className="dial-u">{turn < n ? "collects 1,500.00 QUSDC" : "deposits returned"}</span>
           </Dial>
           <div className="pin-bar" aria-hidden="true"><i style={{ transform: `scaleX(${p})` }} /></div>
         </div>
