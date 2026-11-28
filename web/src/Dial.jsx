@@ -27,14 +27,20 @@ export default function Dial({ members, current, size = 320, children, label }) 
     m.defaulted ? "var(--faded)" : m.collected ? "var(--ink)" : i === current ? "var(--accent)" : "var(--track)";
 
   return (
-    <div className="dial" style={{ width: size, height: size }}>
+    <div className="dial" style={{ width: size, height: size, "--sz": `${size}px` }}>
       <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} role="img" aria-label={label}>
-        {ticks}
+        <g className="dial-ticks">{ticks}</g>
         {members.map((m, i) => {
           const startDeg = -90 + (i * 360) / n + ((gap / 2) / circ) * 360;
+          const now = i === current && !m.collected && !m.defaulted;
           return (
-            <circle key={i} className="dial-seg" cx={c} cy={c} r={r} fill="none" stroke={colorFor(m, i)} strokeWidth={sw}
-              strokeDasharray={`${dash} ${circ - dash}`} strokeLinecap="round" transform={`rotate(${startDeg} ${c} ${c})`} />
+            <g key={i}>
+              {now && <circle className="dial-glow" cx={c} cy={c} r={r} fill="none" stroke="var(--accent)" strokeWidth={sw * 1.9}
+                strokeDasharray={`${dash} ${circ - dash}`} strokeLinecap="round" transform={`rotate(${startDeg} ${c} ${c})`} />}
+              <circle className="dial-seg" cx={c} cy={c} r={r} fill="none" stroke={colorFor(m, i)} strokeWidth={sw}
+                strokeDasharray={`${dash} ${circ - dash}`} strokeLinecap="round" transform={`rotate(${startDeg} ${c} ${c})`}
+                style={{ animationDelay: `${0.15 + i * 0.07}s` }} />
+            </g>
           );
         })}
       </svg>

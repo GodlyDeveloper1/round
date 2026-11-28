@@ -1,10 +1,14 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import Dial, { MiniDial } from "./Dial.jsx";
+import { useReveal, useScrollProgress, CountUp, Rise } from "./Motion.jsx";
 import {
   ROUND_ADDRESS, EXPLORER, DEX_URL, connect, injected, resolveName, reverseName,
   trustSignal, loadCircle, roundRead, qusdcRead, signerContracts, withAllowance, fmt, toUnits, short,
-  deployRound, rememberAddress, CHAIN_ID,
+  deployRound, rememberAddress, CHAIN_ID, isQieWallet,
 } from "./chain.js";
+import { formatUnits } from "ethers";
+const num = (v) => Number(formatUnits(v ?? 0n, 6));
+const QIE_WALLET_URL = "https://qiewallet.me/";
 
 const GITHUB = "https://github.com/GodlyDeveloper1/round";
 const DEPLOYED = !/^0x0+$/.test(ROUND_ADDRESS);
@@ -26,6 +30,7 @@ function useWallet() {
   const [name, setName] = useState(null);
   const [balance, setBalance] = useState(null);
   const [error, setError] = useState(null);
+  const [need, setNeed] = useState(null);
   const refresh = useCallback(async (a) => {
     if (!a) return;
     try { setBalance(await qusdcRead.balanceOf(a)); } catch { /* rpc hiccup */ }
@@ -45,11 +50,18 @@ function useWallet() {
     refresh(account);
     reverseName(account).then(setName);
   }, [account, refresh]);
+  const showGet = (detail) => setNeed({ detail: detail || null, hasOther: Boolean(injected()) && !isQieWallet() });
   const doConnect = async () => {
     setError(null);
-    try { setAccount(await connect()); } catch (e) { setError(e.message); }
+    if (!injected()) return showGet();
+    try { setAccount(await connect()); }
+    catch (e) {
+      if (/cancelled/i.test(e.message)) setError(e.message);
+      else if (!isQieWallet()) showGet(e.message);
+      else setError(e.message);
+    }
   };
-  return { account, name, balance, error, connect: doConnect, refresh: () => refresh(account) };
+  return { account, name, balance, error, connect: doConnect, refresh: () => refresh(account), need, showGet, closeGet: () => setNeed(null) };
 }
 
 function useCountdown(ts) {
@@ -149,74 +161,179 @@ function Sheet({ onClose, top, children }) {
   );
 }
 
+// ───────────────────────── get QIE Wallet ─────────────────────────
+function GetWallet({ wallet }) {
+  if (!wallet.need) return null;
+  const { detail, hasOther } = wallet.need;
+  return (
+    <div className="gw-wrap" role="dialog" aria-modal="true" aria-labelledby="gw-title" onClick={(e) => e.target === e.currentTarget && wallet.closeGet()}>
+      <div className="gw">
+        <button className="iconbtn gw-x" onClick={wallet.closeGet} aria-label="Close"><Icon d={I.close} /></button>
+        <div className="gw-mark"><Logo size={64} /></div>
+        <h2 id="gw-title">{hasOther ? "Round works with QIE Wallet" : "You need QIE Wallet"}</h2>
+        <p className="muted">{hasOther
+          ? "The wallet in this browser couldn't connect to the QIE network. Install QIE Wallet, the official wallet for QIE, and you'll be ready in a minute."
+          : "Round runs on QIE. To join a circle, pay your share or start one, add QIE Wallet to this browser. It's free and takes about a minute."}</p>
+        <ol className="gw-steps">
+          <li><span>1</span>Install QIE Wallet in Chrome</li>
+          <li><span>2</span>Create a wallet and keep the recovery phrase on paper</li>
+          <li><span>3</span>Come back here and connect</li>
+        </ol>
+        <a className="pill pill-accent pill-block pill-lg" href={QIE_WALLET_URL} target="_blank" rel="noreferrer">Download QIE Wallet</a>
+        <button className="pill pill-white pill-block" onClick={() => window.location.reload()}>I've installed it, reload</button>
+        {detail && <details className="gw-detail"><summary>What went wrong</summary><p>{detail}</p></details>}
+      </div>
+    </div>
+  );
+}
+
 // ───────────────────────── landing ─────────────────────────
-const DEMO = [{ collected: true }, { collected: false }, {}];
+const DEMO_NAMES = ["ada.qie", "kofi.qie", "mei.qie", "luis.qie", "priya.qie", "sam.qie"];
+
+function useScrolled() {
+  const [s, setS] = useState(false);
+  useEffect(() => { const f = () => setS(window.scrollY > 12); f(); window.addEventListener("scroll", f, { passive: true }); return () => window.removeEventListener("scroll", f); }, []);
+  return s;
+}
+
+function HeroPhone() {
+  const [turn, setTurn] = useState(1);
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const t = setInterval(() => setTurn((x) => (x + 1) % 3), 2600);
+    return () => clearInterval(t);
+  }, []);
+  const members = [0, 1, 2].map((i) => ({ collected: i < turn }));
+  const names = ["ada.qie", "kofi.qie", "mei.qie"];
+  return (
+    <div className="phone float">
+      <div className="phone-screen">
+        <strong className="phone-title">December circle</strong>
+        <Dial members={members} current={turn} size={240} label="Payout dial demo">
+          <span className="dial-k">This week's pot</span>
+          <span className="dial-v"><CountUp value={15} /></span>
+          <span className="dial-u">QUSDC</span>
+        </Dial>
+        <span key={turn} className="chip-accent pop">{names[turn]} collects this week</span>
+        <span className="pill pill-ink pill-block">Pay 5.00 QUSDC</span>
+      </div>
+    </div>
+  );
+}
+
+function ScrollWords({ text, bright }) {
+  const ref = useRef(null);
+  const p = useScrollProgress(ref, { start: 0.9, end: 0.35 });
+  const words = text.split(" ");
+  return (
+    <p ref={ref} className={bright ? "bright" : ""}>
+      {words.map((w, i) => <span key={i} className="sw" style={{ opacity: 0.18 + 0.82 * Math.max(0, Math.min(1, p * words.length * 1.15 - i)) }}>{w} </span>)}
+    </p>
+  );
+}
+
+const STEPS = [
+  ["Invite by QIE ID", "Each name is looked up on-chain, and the payout order is locked."],
+  ["Everyone posts a deposit", "One period's share in QUSDC. The circle starts when the last member joins."],
+  ["Pay each period", "When the last share lands, the whole pot goes out at once."],
+  ["Get your deposit back", "After the last pot, withdraw what's left. Your record stays on-chain."],
+];
+
+function PinnedRotation() {
+  const ref = useRef(null);
+  const p = useScrollProgress(ref, { start: 0, end: 1 });
+  const n = DEMO_NAMES.length;
+  const turn = Math.min(n, Math.floor(p * (n + 0.999)));
+  const step = Math.min(3, Math.floor(p * 4));
+  const members = DEMO_NAMES.map((_, i) => ({ collected: i < turn }));
+  return (
+    <section id="how" className="pin" ref={ref}>
+      <div className="pin-stage wrap">
+        <div className="pin-left">
+          <h2>How a circle runs</h2>
+          <ol className="pin-steps">
+            {STEPS.map(([h, t], i) => (
+              <li key={h} className={i === step ? "on" : i < step ? "done" : ""}>
+                <span>{String(i + 1).padStart(2, "0")}</span>
+                <div><h3>{h}</h3><p>{t}</p></div>
+              </li>
+            ))}
+          </ol>
+        </div>
+        <div className="pin-right">
+          <Dial members={members} current={turn < n ? turn : -1} size={420} label="Six-member circle advancing as you scroll">
+            <span className="dial-k">{turn < n ? `Turn ${turn + 1} of ${n}` : "Circle complete"}</span>
+            <span className="dial-v">{turn < n ? DEMO_NAMES[turn] : "Done"}</span>
+            <span className="dial-u">{turn < n ? "collects 60.00 QUSDC" : "deposits returned"}</span>
+          </Dial>
+          <div className="pin-bar" aria-hidden="true"><i style={{ transform: `scaleX(${p})` }} /></div>
+        </div>
+      </div>
+    </section>
+  );
+}
 
 function Landing({ wallet }) {
+  useReveal("landing");
+  const scrolled = useScrolled();
   return (
     <main className="landing">
-      <header className="lhead wrap">
-        <a href="#/" className="brand"><Logo size={30} /><span>Round</span></a>
-        <nav><a href="#how">How it works</a><a href="#rules">The rules</a><a href={GITHUB}>GitHub</a></nav>
-        <a className="pill pill-ink" href="#/app">Open the app</a>
+      <header className={`lhead ${scrolled ? "scrolled" : ""}`}>
+        <div className="wrap lhead-in">
+          <a href="#/" className="brand"><Logo size={30} /><span>Round</span></a>
+          <nav><a href="#how">How it works</a><a href="#rules">The rules</a><a href={GITHUB}>GitHub</a></nav>
+          <a className="pill pill-ink" href="#/app">Open the app</a>
+        </div>
       </header>
 
       <section className="hero wrap">
         <div className="hero-copy">
-          <span className="tag">Live on QIE mainnet</span>
-          <h1>Savings circles that enforce themselves.</h1>
-          <p>Everyone pays in, one person takes the pot each turn. Round holds a deposit from every member, so the people who wait their turn always get paid.</p>
-          <div className="row">
+          <span className="tag fade-in">Live on QIE mainnet</span>
+          <h1><Rise text="Savings circles that enforce themselves." delay={0.1} /></h1>
+          <p className="fade-in d2">Everyone pays in, one person takes the pot each turn. Round holds a deposit from every member, so the people who wait their turn always get paid.</p>
+          <div className="row fade-in d3">
             <a className="pill pill-accent pill-lg" href="#/new">Start a circle</a>
             <a className="pill pill-white pill-lg" href="#how">How it works</a>
           </div>
         </div>
-        <div className="hero-phone">
-          <div className="phone">
-            <div className="phone-screen">
-              <strong className="phone-title">December circle</strong>
-              <Dial members={DEMO} current={1} size={240} label="Payout dial, second member collects now">
-                <span className="dial-k">This week's pot</span>
-                <span className="dial-v">15.00</span>
-                <span className="dial-u">QUSDC</span>
-              </Dial>
-              <span className="chip-accent">kofi.qie collects in 2d 4h</span>
-              <span className="pill pill-ink pill-block">Pay 5.00 QUSDC</span>
-            </div>
-          </div>
-        </div>
+        <div className="hero-phone fade-in d2"><HeroPhone /></div>
       </section>
+
+      <div className="ticker" aria-hidden="true">
+        <div className="ticker-track">
+          {[0, 1].map((k) => (
+            <span key={k}>Contributions in QUSDC <b /> Members invited by QIE ID <b /> Signed in QIE Wallet <b /> Pots paid automatically <b /> Deposits cover missed payments <b /> Defaults recorded on-chain <b /></span>
+          ))}
+        </div>
+      </div>
 
       <section className="dark">
         <div className="wrap split">
-          <h2>Every circle has one weak spot.</h2>
+          <h2 data-reveal>Every circle has one weak spot.</h2>
           <div>
-            <p>Someone takes the pot early, then stops paying. The people still waiting have paid in every week and come up short.</p>
-            <p className="bright">Round fixes it. Miss a payment after you've collected, and your deposit pays the people you owe, automatically. No organiser ever holds the money.</p>
+            <ScrollWords text="Someone takes the pot early, then stops paying. The people still waiting have paid in every week and come up short." />
+            <ScrollWords bright text="Round fixes it. Miss a payment after you've collected, and your deposit pays the people you owe, automatically. No organiser ever holds the money." />
           </div>
         </div>
       </section>
 
-      <section id="how" className="wrap block">
-        <h2>How a circle runs</h2>
-        <ol className="steps">
-          <li><span>01</span><h3>Invite by QIE ID</h3><p>Each name is looked up on-chain, and the payout order is locked.</p></li>
-          <li><span>02</span><h3>Everyone posts a deposit</h3><p>One period's share in QUSDC. The circle starts when the last member joins.</p></li>
-          <li><span>03</span><h3>Pay each period</h3><p>When the last share lands, the whole pot goes out at once.</p></li>
-          <li><span>04</span><h3>Get your deposit back</h3><p>After the last pot, withdraw what's left. Your record stays on-chain.</p></li>
-        </ol>
-      </section>
+      <PinnedRotation />
 
       <section id="rules" className="wrap block">
-        <div className="rules">
+        <div className="rules" data-reveal>
           <h2>The rules, exactly</h2>
           <dl>
-            <dt>Miss before your turn</dt><dd>Your deposit fills the gap. Your own pot refills it later.</dd>
-            <dt>Miss after your turn</dt><dd>Your deposit goes to the people you owe, and a default is recorded on-chain.</dd>
-            <dt>Deposit runs out</dt><dd>The shortfall is held back from your own pot and paid to those you shorted.</dd>
-            <dt>Not everyone joins</dt><dd>Anyone can cancel after the join window. Every deposit comes back.</dd>
+            <dt data-reveal>Miss before your turn</dt><dd data-reveal>Your deposit fills the gap. Your own pot refills it later.</dd>
+            <dt data-reveal>Miss after your turn</dt><dd data-reveal>Your deposit goes to the people you owe, and a default is recorded on-chain.</dd>
+            <dt data-reveal>Deposit runs out</dt><dd data-reveal>The shortfall is held back from your own pot and paid to those you shorted.</dd>
+            <dt data-reveal>Not everyone joins</dt><dd data-reveal>Anyone can cancel after the join window. Every deposit comes back.</dd>
           </dl>
         </div>
+      </section>
+
+      <section className="wrap block cta" data-reveal>
+        <h2>Start your circle in a minute.</h2>
+        <div className="row"><a className="pill pill-accent pill-lg" href="#/new">Start a circle</a>{!wallet.account && <button className="pill pill-white pill-lg" onClick={wallet.connect}>Connect QIE Wallet</button>}</div>
       </section>
 
       <footer className="wrap lfoot">
@@ -268,14 +385,14 @@ function Home({ wallet }) {
         <>
           <div className="hello">
             <span className="muted">Held as your deposits</span>
-            <div className="bignum">{fmt(held)} <small>QUSDC</small></div>
+            <div className="bignum"><CountUp value={num(held)} /> <small>QUSDC</small></div>
             <span className="muted sm">Wallet balance {wallet.balance != null ? `${fmt(wallet.balance)} QUSDC` : "…"}</span>
           </div>
 
           {next && (
             <a className="nextcard" href={`#/c/${next.c.id}`}>
               <div className="row between"><span className="o85">Your next payout</span><span className="glass">{new Date(next.at * 1000).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</span></div>
-              <div className="nextnum">{fmt(next.amount)} <small>QUSDC</small></div>
+              <div className="nextnum"><CountUp value={num(next.amount)} /> <small>QUSDC</small></div>
               <span className="o90">{next.c.title}, your turn is {next.i + 1} of {next.c.size}</span>
               <div className="bars" aria-hidden="true">{next.c.members.map((_, k) => <i key={k} className={k < next.c.period ? "on" : ""} />)}</div>
             </a>
@@ -284,7 +401,7 @@ function Home({ wallet }) {
           <div className="row between section-h"><h2>Your circles</h2><a href="#/new" className="link">Start one</a></div>
           {circles === null && <p className="muted">Loading…</p>}
           {circles?.length === 0 && <div className="card pad"><p>You're not in any circles yet. Start one, or ask a friend to invite your QIE ID.</p></div>}
-          <div className="stack">
+          <div className="stack stagger">
             {circles?.map((c) => {
               const i = c.members.findIndex((m) => m.address.toLowerCase() === me);
               const mine = c.members[i];
@@ -499,13 +616,13 @@ function CircleView({ id, wallet }) {
       <div className="dial-wrap">
         <Dial members={c.members} current={current} size={320} label={`Payout dial for ${c.title}`}>
           <span className="dial-k">{c.status === "Active" ? `This ${pw}'s pot` : "Each pot"}</span>
-          <span className="dial-v">{fmt(pot)}</span>
+          <span className="dial-v"><CountUp value={num(pot)} /></span>
           <span className="dial-u">QUSDC</span>
           <span className="chip-accent mt">{chip}</span>
         </Dial>
       </div>
 
-      <div className="card members">
+      <div className="card members stagger">
         {c.members.map((m, i) => {
           const status = c.status === "Forming" ? (m.joined ? "joined" : "invited")
             : m.collected ? `Collected ${fmt(m.pot)}` : i === c.period && c.status === "Active" ? `Collects this ${pw}` : `Collects ${pw} ${i + 1}`;
@@ -597,7 +714,9 @@ function Deploy({ wallet }) {
       const r = await deployRound((s, h) => { setStep(s); if (h) setHash(h); });
       rememberAddress(r.address);
       setResult(r);
-    } catch (e) { setError(describeErr(e)); } finally { setStep(null); }
+    } catch (e) {
+      if (!injected() || !isQieWallet()) wallet.showGet(e.message); else setError(describeErr(e));
+    } finally { setStep(null); }
   };
   return (
     <main className="app">
@@ -637,9 +756,11 @@ export default function App() {
   const route = useRoute();
   const wallet = useWallet();
   const m = route.match(/^\/c\/(\d+)/);
-  if (m) return <CircleView id={m[1]} wallet={wallet} />;
-  if (route.startsWith("/new")) return <Create wallet={wallet} />;
-  if (route.startsWith("/deploy")) return <Deploy wallet={wallet} />;
-  if (route.startsWith("/app") || route.startsWith("/mine")) return <Home wallet={wallet} />;
-  return <Landing wallet={wallet} />;
+  let page;
+  if (m) page = <CircleView id={m[1]} wallet={wallet} />;
+  else if (route.startsWith("/new")) page = <Create wallet={wallet} />;
+  else if (route.startsWith("/deploy")) page = <Deploy wallet={wallet} />;
+  else if (route.startsWith("/app") || route.startsWith("/mine")) page = <Home wallet={wallet} />;
+  else page = <Landing wallet={wallet} />;
+  return <>{page}<GetWallet wallet={wallet} /></>;
 }
