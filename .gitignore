@@ -7,4 +7,4 @@ web/dist/
 web/.env
 *.log
 .DS_Store
-media/*.mp4
+media/
