@@ -55,29 +55,46 @@ export function injected() {
 }
 export const isQieWallet = () => Boolean(announced || window.qie);
 
+const QIE_PARAMS = {
+  chainId: CHAIN_HEX, chainName: "QIE Mainnet",
+  nativeCurrency: { name: "QIE", symbol: "QIE", decimals: 18 },
+  rpcUrls: RPCS, blockExplorerUrls: [EXPLORER],
+};
+const chainOf = async (p) => parseInt(await p.request({ method: "eth_chainId" }), 16);
+
+/** Get the wallet onto QIE. Same order QIE's own apps use: add the network, then switch if needed. */
 export async function ensureQie(p) {
-  const id = parseInt(await p.request({ method: "eth_chainId" }), 16);
-  if (id === CHAIN_ID) return;
+  if ((await chainOf(p)) === CHAIN_ID) return;
   try {
     await p.request({ method: "wallet_switchEthereumChain", params: [{ chainId: CHAIN_HEX }] });
   } catch (e) {
-    if (e.code !== 4902) throw e;
-    await p.request({
-      method: "wallet_addEthereumChain",
-      params: [{
-        chainId: CHAIN_HEX, chainName: "QIE Mainnet",
-        nativeCurrency: { name: "QIE", symbol: "QIE", decimals: 18 },
-        rpcUrls: RPCS, blockExplorerUrls: [EXPLORER],
-      }],
-    });
+    if (e?.code === 4001) throw e;
+    // Unknown chain, or a wallet that reports it differently: add it, then switch.
+    await p.request({ method: "wallet_addEthereumChain", params: [QIE_PARAMS] });
+    if ((await chainOf(p)) !== CHAIN_ID) {
+      await p.request({ method: "wallet_switchEthereumChain", params: [{ chainId: CHAIN_HEX }] });
+    }
   }
+  if ((await chainOf(p)) !== CHAIN_ID) throw new Error("Switch your wallet to QIE Mainnet (chain 1990), then try again.");
 }
+
+const explain = (e) => {
+  const raw = e?.data?.originalError?.message || e?.data?.message || e?.message || String(e);
+  const code = e?.code ?? e?.data?.originalError?.code;
+  if (code === 4001) return "You cancelled the request in your wallet.";
+  if (code === -32002) return "Your wallet already has a request open. Open the wallet and finish or reject it, then try again.";
+  return `Your wallet said: ${raw}${code != null ? ` (code ${code})` : ""}`;
+};
 
 export async function connect() {
   const p = injected();
   if (!p) throw new Error("No wallet found. Install QIE Wallet from qiewallet.me, then reload this page.");
-  const [acct] = await p.request({ method: "eth_requestAccounts" });
-  await ensureQie(p);
+  let acct;
+  try {
+    [acct] = await p.request({ method: "eth_requestAccounts" });
+  } catch (e) { throw new Error(explain(e)); }
+  if (!acct) throw new Error("Your wallet didn't share an account. Unlock it and try again.");
+  try { await ensureQie(p); } catch (e) { throw new Error(explain(e)); }
   return acct;
 }
 
@@ -207,8 +224,10 @@ export { MaxUint256 };
 export async function deployRound(onStep) {
   const p = injected();
   if (!p) throw new Error("No wallet found. Install QIE Wallet from qiewallet.me, then reload this page.");
-  await p.request({ method: "eth_requestAccounts" });
-  await ensureQie(p);
+  try {
+    await p.request({ method: "eth_requestAccounts" });
+    await ensureQie(p);
+  } catch (e) { throw new Error(explain(e)); }
   const bp = new BrowserProvider(p);
   bp.pollingInterval = 1500;
   const signer = await bp.getSigner();
