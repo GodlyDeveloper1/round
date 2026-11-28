@@ -21,6 +21,7 @@ const PK = process.env.PRIVATE_KEY;
 module.exports = {
   solidity: { version: "0.8.24", settings: { optimizer: { enabled: true, runs: 200 }, evmVersion: "paris" } },
   networks: {
+    hardhat: { chainId: Number(process.env.HH_CHAIN_ID || 31337) },
     qie: { url: "https://rpc1mainnet.qie.digital", chainId: 1990, accounts: PK ? [PK] : [] },
     qieTestnet: { url: "https://rpc1testnet.qie.digital", chainId: 1983, accounts: PK ? [PK] : [] },
   },

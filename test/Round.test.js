@@ -319,3 +319,20 @@ describe("Round", () => {
     }
   });
 });
+
+describe("Testnet helpers", () => {
+  it("TestNames works as a QIE ID store for Round, and TestQUSDC drips", async () => {
+    const [a, b] = await ethers.getSigners();
+    const tok = await (await ethers.getContractFactory("TestQUSDC")).deploy();
+    const names = await (await ethers.getContractFactory("TestNames")).deploy();
+    const round = await (await ethers.getContractFactory("Round")).deploy(tok, names, names);
+    await names.connect(a).claim("ada.qie");
+    await expect(names.connect(b).claim("ada.qie")).to.be.revertedWith("name taken");
+    expect(await round.resolve("ada.qie")).to.equal(a.address);
+    expect(await names.nameOf(a.address)).to.equal("ada.qie");
+    await names.connect(a).claim("ada2.qie");
+    expect(await round.resolve("ada.qie")).to.equal(ethers.ZeroAddress);
+    await tok.connect(b).faucet();
+    expect(await tok.balanceOf(b.address)).to.equal(100_000000n);
+  });
+});

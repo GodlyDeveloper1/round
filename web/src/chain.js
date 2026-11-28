@@ -1,28 +1,59 @@
-import { BrowserProvider, Contract, ContractFactory, JsonRpcProvider, formatUnits, parseUnits, MaxUint256 } from "ethers";
+import { BrowserProvider, Contract, ContractFactory, JsonRpcProvider, formatUnits, parseUnits, getAddress, MaxUint256 } from "ethers";
 import roundAbi from "./roundAbi.json";
 import { bytecode as roundBytecode } from "./roundBytecode.json";
 
-// ── QIE mainnet facts (verified on-chain, Nov 2026) ──
-export const CHAIN_ID = Number(import.meta.env.VITE_CHAIN_ID || 1990);
-export const CHAIN_HEX = "0x7c6";
-export const RPCS = [
-  import.meta.env.VITE_RPC || "https://rpc1mainnet.qie.digital",
-  "https://rpc2mainnet.qie.digital",
-  "https://rpc3mainnet.qie.digital",
-];
-export const EXPLORER = "https://mainnet.qie.digital";
-export const QUSDC = import.meta.env.VITE_QUSDC || "0x3F43DA82eC9A4f5285F10FaF1F26EcA7319E5DA5";
-export const QUSDC_DECIMALS = 6;
-// Set after deployment (VITE_ROUND_ADDRESS in .env, or edit here).
-// QIE ID record stores (verified on mainnet, Nov 2026)
-export const FREE_NAMES = "0x8777d01d509D0eA71FB38F88F79867da558d5018";
-export const PAID_NAMES = "0xCFBcBCA93c607590b211c81C7DBcdbd7eD6CC6ED";
+import testnet from "./testnetContracts.json";
 
-// The deployed Round contract. Set it here (or VITE_ROUND_ADDRESS) after deploying from #/deploy.
-// A browser that just deployed one also remembers it locally so the app works straight away.
-const BUILT_ADDRESS = import.meta.env.VITE_ROUND_ADDRESS || "0x0000000000000000000000000000000000000000";
-const savedAddress = (() => { try { return window.localStorage.getItem("round:address"); } catch { return null; } })();
+// ── Networks ──
+// Mainnet facts verified on-chain (Nov 2026). Testnet has no QIE ID or official QUSDC, so the deploy page
+// puts up Round's own test stand-ins (TestQUSDC with a faucet, TestNames with the QIE ID lookup interface).
+const ZERO = "0x0000000000000000000000000000000000000000";
+const store = {
+  get: (k) => { try { return window.localStorage.getItem(k); } catch { return null; } },
+  set: (k, v) => { try { window.localStorage.setItem(k, v); } catch { /* storage blocked */ } },
+};
+const urlNet = (() => { try { return new URLSearchParams(window.location.search).get("net"); } catch { return null; } })();
+if (urlNet === "testnet" || urlNet === "mainnet") store.set("round:network", urlNet);
+export const NETWORK = import.meta.env.VITE_CHAIN_ID ? "local" : store.get("round:network") || import.meta.env.VITE_NETWORK || "mainnet";
+export const IS_TESTNET = NETWORK === "testnet";
+const k = (name) => `round:${NETWORK}:${name}`;
+
+const NETS = {
+  mainnet: {
+    id: 1990, name: "QIE Mainnet", explorer: "https://mainnet.qie.digital",
+    rpcs: ["https://rpc1mainnet.qie.digital", "https://rpc2mainnet.qie.digital", "https://rpc3mainnet.qie.digital"],
+    qusdc: "0x3F43DA82eC9A4f5285F10FaF1F26EcA7319E5DA5",
+    freeNames: "0x8777d01d509D0eA71FB38F88F79867da558d5018", paidNames: "0xCFBcBCA93c607590b211c81C7DBcdbd7eD6CC6ED",
+  },
+  testnet: {
+    id: 1983, name: "QIE Testnet", explorer: "https://testnet.qie.digital",
+    rpcs: [import.meta.env.VITE_TESTNET_RPC || "https://rpc5testnet.qie.digital", "https://rpc4testnet.qie.digital"],
+    qusdc: store.get("round:testnet:token") || ZERO,
+    freeNames: store.get("round:testnet:names") || ZERO, paidNames: store.get("round:testnet:names") || ZERO,
+  },
+  local: {
+    id: Number(import.meta.env.VITE_CHAIN_ID || 31337), name: "Local", explorer: "https://mainnet.qie.digital",
+    rpcs: [import.meta.env.VITE_RPC || "http://127.0.0.1:8545"],
+    qusdc: import.meta.env.VITE_QUSDC || ZERO, freeNames: ZERO, paidNames: ZERO,
+  },
+};
+const NET = NETS[NETWORK] || NETS.mainnet;
+export const NETWORK_NAME = NET.name;
+export const CHAIN_ID = NET.id;
+export const CHAIN_HEX = "0x" + NET.id.toString(16);
+export const RPCS = NET.rpcs;
+export const EXPLORER = NET.explorer;
+export const QUSDC = NET.qusdc;
+export const QUSDC_DECIMALS = 6;
+export const FREE_NAMES = NET.freeNames;
+export const PAID_NAMES = NET.paidNames;
+
+// The deployed Round contract. Built in for mainnet once deployed (VITE_ROUND_ADDRESS or edit here);
+// a browser that deployed one from #/deploy remembers it, per network.
+const BUILT_ADDRESS = NETWORK === "mainnet" || NETWORK === "local" ? import.meta.env.VITE_ROUND_ADDRESS || ZERO : ZERO;
+const savedAddress = store.get(k("address"));
 export const ROUND_ADDRESS = /^0x0+$/.test(BUILT_ADDRESS) && savedAddress ? savedAddress : BUILT_ADDRESS;
+export function switchNetwork(net) { store.set("round:network", net); window.location.href = window.location.pathname + window.location.hash; }
 export const DEX_URL = "https://www.dex.qie.digital/";
 
 const erc20Abi = [
@@ -56,7 +87,7 @@ export function injected() {
 export const isQieWallet = () => Boolean(announced || window.qie);
 
 const QIE_PARAMS = {
-  chainId: CHAIN_HEX, chainName: "QIE Mainnet",
+  chainId: CHAIN_HEX, chainName: NETWORK_NAME,
   nativeCurrency: { name: "QIE", symbol: "QIE", decimals: 18 },
   rpcUrls: RPCS, blockExplorerUrls: [EXPLORER],
 };
@@ -75,7 +106,7 @@ export async function ensureQie(p) {
       await p.request({ method: "wallet_switchEthereumChain", params: [{ chainId: CHAIN_HEX }] });
     }
   }
-  if ((await chainOf(p)) !== CHAIN_ID) throw new Error("Switch your wallet to QIE Mainnet (chain 1990), then try again.");
+  if ((await chainOf(p)) !== CHAIN_ID) throw new Error(`Switch your wallet to ${NETWORK_NAME} (chain ${CHAIN_ID}), then try again.`);
 }
 
 const explain = (e) => {
@@ -131,6 +162,7 @@ export async function withAllowance(amount, onStep) {
 export async function resolveName(raw) {
   let name = raw.trim().toLowerCase();
   if (!name) return null;
+  if (/^0x[0-9a-f]{40}$/.test(name)) return { name: "", address: getAddress(name) };
   if (!name.endsWith(".qie")) name += ".qie";
   const addr = await roundRead.resolve(name);
   return addr === "0x0000000000000000000000000000000000000000" ? { name, address: null } : { name, address: addr };
@@ -138,6 +170,10 @@ export async function resolveName(raw) {
 
 /** Reverse lookup via QIE's public MCP endpoint (checks the name resolves back on-chain). */
 export async function reverseName(address) {
+  if (IS_TESTNET) {
+    if (/^0x0+$/.test(FREE_NAMES)) return null;
+    try { return (await new Contract(FREE_NAMES, testnet.TestNames.abi, read).nameOf(address)) || null; } catch { return null; }
+  }
   try {
     const r = await fetch("https://mcp.qie.digital/mcp", {
       method: "POST",
@@ -231,14 +267,38 @@ export async function deployRound(onStep) {
   const bp = new BrowserProvider(p);
   bp.pollingInterval = 1500;
   const signer = await bp.getSigner();
+  let token = QUSDC, names = [FREE_NAMES, PAID_NAMES];
+  if (IS_TESTNET) {
+    onStep?.("1 of 3: approve the test QUSDC token");
+    const t = await new ContractFactory(testnet.TestQUSDC.abi, testnet.TestQUSDC.bytecode, signer).deploy();
+    await t.waitForDeployment(); token = await t.getAddress(); store.set("round:testnet:token", token);
+    onStep?.("2 of 3: approve the test name registry");
+    const n = await new ContractFactory(testnet.TestNames.abi, testnet.TestNames.bytecode, signer).deploy();
+    await n.waitForDeployment(); const na = await n.getAddress(); names = [na, na]; store.set("round:testnet:names", na);
+  }
   const factory = new ContractFactory(roundAbi, roundBytecode, signer);
-  onStep?.("Approve the deployment in your wallet");
-  const c = await factory.deploy(QUSDC, FREE_NAMES, PAID_NAMES);
+  onStep?.(IS_TESTNET ? "3 of 3: approve Round" : "Approve the deployment in your wallet");
+  const c = await factory.deploy(token, names[0], names[1]);
   const tx = c.deploymentTransaction();
-  onStep?.("Deploying to QIE mainnet", tx?.hash);
+  onStep?.(`Deploying to ${NETWORK_NAME}`, tx?.hash);
   await c.waitForDeployment();
   const address = await c.getAddress();
-  const check = await new Contract(address, roundAbi, read).resolve("testtest99.qie").catch(() => null);
-  return { address, hash: tx?.hash, deployer: await signer.getAddress(), check };
+  const check = IS_TESTNET ? null : await new Contract(address, roundAbi, read).resolve("testtest99.qie").catch(() => null);
+  return { address, hash: tx?.hash, deployer: await signer.getAddress(), check, token, names: names[0] };
 }
-export function rememberAddress(a) { try { window.localStorage.setItem("round:address", a); } catch { /* storage blocked */ } }
+export function rememberAddress(a) { store.set(k("address"), a); }
+
+// ── Testnet helpers ──
+export async function testFaucet() {
+  const { signer } = await signerContracts();
+  const tx = await new Contract(QUSDC, testnet.TestQUSDC.abi, signer).faucet();
+  await tx.wait();
+}
+export async function claimTestName(raw) {
+  let name = raw.trim().toLowerCase();
+  if (!name.endsWith(".qie")) name += ".qie";
+  const { signer } = await signerContracts();
+  const tx = await new Contract(FREE_NAMES, testnet.TestNames.abi, signer).claim(name);
+  await tx.wait();
+  return name;
+}

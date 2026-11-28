@@ -4,7 +4,7 @@ import { useReveal, useScrollProgress, CountUp, Rise } from "./Motion.jsx";
 import {
   ROUND_ADDRESS, EXPLORER, DEX_URL, connect, injected, resolveName, reverseName,
   trustSignal, loadCircle, roundRead, qusdcRead, signerContracts, withAllowance, fmt, toUnits, short,
-  deployRound, rememberAddress, CHAIN_ID, isQieWallet,
+  deployRound, rememberAddress, CHAIN_ID, isQieWallet, IS_TESTNET, NETWORK, NETWORK_NAME, switchNetwork, testFaucet, claimTestName, QUSDC,
 } from "./chain.js";
 import { formatUnits } from "ethers";
 const num = (v) => Number(formatUnits(v ?? 0n, 6));
@@ -157,6 +157,40 @@ function Sheet({ onClose, top, children }) {
         {top}
       </div>
       <div className="sheet">{children}</div>
+    </div>
+  );
+}
+
+// ───────────────────────── testnet bar ─────────────────────────
+function TestnetBar({ wallet }) {
+  const [busy, setBusy] = useState(null);
+  const [msg, setMsg] = useState(null);
+  const [name, setName] = useState("");
+  if (!IS_TESTNET) return null;
+  const ready = !/^0x0+$/.test(QUSDC);
+  const run = async (fn, ok) => {
+    setMsg(null);
+    if (!wallet.account) return wallet.connect();
+    try { setBusy(true); const r = await fn(); setMsg({ kind: "ok", text: ok(r) }); wallet.refresh(); }
+    catch (e) { setMsg({ kind: "error", text: describeErr(e) }); } finally { setBusy(false); }
+  };
+  return (
+    <div className="testbar">
+      <div className="row between"><strong>QIE Testnet</strong><button className="link" onClick={() => switchNetwork("mainnet")}>Switch to mainnet</button></div>
+      {!ready ? <span className="sm">Round isn't on testnet in this browser yet. <a href="#/deploy">Deploy it</a> first.</span> : (
+        <>
+          <span className="sm o85">Test tokens have no value. Get some, claim a test name, then try a circle.</span>
+          <div className="row">
+            <button className="pill pill-white pill-sm" disabled={busy} onClick={() => run(testFaucet, () => "100 test QUSDC added to your wallet.")}>Get 100 test QUSDC</button>
+            <form className="row tight-row" onSubmit={(e) => { e.preventDefault(); if (name) run(() => claimTestName(name), (n) => `You're ${n} on testnet now.`); }}>
+              <label htmlFor="tn" className="vh">Test name</label>
+              <input id="tn" className="testinput" placeholder="yourname" value={name} onChange={(e) => setName(e.target.value.replace(/[^a-z0-9-]/gi, "").toLowerCase())} />
+              <button className="pill pill-white pill-sm" disabled={busy || !name}>Claim .qie name</button>
+            </form>
+          </div>
+        </>
+      )}
+      {msg && <span className={`sm ${msg.kind === "error" ? "b" : ""}`}>{msg.text}</span>}
     </div>
   );
 }
@@ -373,6 +407,7 @@ function Home({ wallet }) {
   return (
     <main className="app">
       <TopBar wallet={wallet} />
+      <TestnetBar wallet={wallet} />
       {!wallet.account ? (
         <div className="empty">
           <Logo size={56} />
@@ -452,9 +487,9 @@ function Create({ wallet }) {
     setAdding(true);
     try {
       const res = await resolveName(input);
-      if (!res.address) { setAddErr(`${res.name} isn't a QIE ID yet. Check the spelling.`); return; }
-      if (rows.some((r) => r.address.toLowerCase() === res.address.toLowerCase())) { setAddErr(`${res.name} is already in the list.`); return; }
-      const trust = await trustSignal(res.address, true);
+      if (!res.address) { setAddErr(`${res.name} isn't a QIE ID yet. Check the spelling, or paste their 0x address.`); return; }
+      if (rows.some((r) => r.address.toLowerCase() === res.address.toLowerCase())) { setAddErr(`${res.name || short(res.address)} is already in the list.`); return; }
+      const trust = await trustSignal(res.address, Boolean(res.name));
       setRows((rs) => [...rs, { name: res.name, address: res.address, trust }]);
       setInput("");
     } catch {
@@ -472,7 +507,7 @@ function Create({ wallet }) {
     try {
       setBusy("Confirm in QIE Wallet");
       const { round } = await signerContracts();
-      const tx = await round.createCircle(title.trim() || "Our circle", rows.map((r) => r.name), rows.map(() => ZERO), {
+      const tx = await round.createCircle(title.trim() || "Our circle", rows.map((r) => r.name || ""), rows.map((r) => (r.name ? ZERO : r.address)), {
         contribution: toUnits(amount), periodLength: BigInt(period), joinWindow: BigInt(Math.round(Number(joinDays) * 86400)),
         depositMultiplier: Number(mult), blockDefaulters: block,
       });
@@ -486,12 +521,13 @@ function Create({ wallet }) {
   return (
     <main className="app">
       <TopBar wallet={wallet} back="#/app" title="Start a circle" />
+      <TestnetBar wallet={wallet} />
       <h1 className="h1">Who's in, and in what order?</h1>
       <p className="muted lead">Earlier turns are loans from everyone after them. Put the people you trust most first.</p>
 
       <form className="addbar" onSubmit={add}>
         <label htmlFor="qid" className="vh">Add a member by QIE ID</label>
-        <input id="qid" placeholder="Add by QIE ID, like ada.qie" value={input} onChange={(e) => setInput(e.target.value)} autoComplete="off" />
+        <input id="qid" placeholder="QIE ID like ada.qie, or 0x address" value={input} onChange={(e) => setInput(e.target.value)} autoComplete="off" />
         <button className="pill pill-ink pill-sm" disabled={adding}>{adding ? "Finding…" : "Add"}</button>
       </form>
       {addErr && <Note kind="error">{addErr}</Note>}
@@ -501,13 +537,13 @@ function Create({ wallet }) {
           {rows.map((r, i) => (
             <li key={r.address} className="card listrow">
               <span className="turn">{i + 1}</span>
-              <div className="grow"><strong>{r.name}</strong><span className="muted xs">{short(r.address)}, found on-chain</span></div>
+              <div className="grow"><strong>{r.name || short(r.address)}</strong><span className="muted xs">{r.name ? `${short(r.address)}, found on-chain` : "added by address"}</span></div>
               <span className={r.trust.score >= 50 ? "chip-accent" : "chip-grey"} title={r.trust.parts.map((p) => `${p[0]}: ${p[1] >= 0 ? "+" : ""}${p[1]}`).join("\n")}>Trust {r.trust.score}</span>
               <div className="updown">
-                <button type="button" onClick={() => move(i, -1)} disabled={i === 0} aria-label={`Move ${r.name} up`}>▲</button>
-                <button type="button" onClick={() => move(i, 1)} disabled={i === n - 1} aria-label={`Move ${r.name} down`}>▼</button>
+                <button type="button" onClick={() => move(i, -1)} disabled={i === 0} aria-label={`Move ${r.name || "member"} up`}>▲</button>
+                <button type="button" onClick={() => move(i, 1)} disabled={i === n - 1} aria-label={`Move ${r.name || "member"} down`}>▼</button>
               </div>
-              <button type="button" className="x" onClick={() => setRows((rs) => rs.filter((_, k) => k !== i))} aria-label={`Remove ${r.name}`}><Icon d={I.close} /></button>
+              <button type="button" className="x" onClick={() => setRows((rs) => rs.filter((_, k) => k !== i))} aria-label={`Remove ${r.name || "member"}`}><Icon d={I.close} /></button>
             </li>
           ))}
         </ol>
@@ -720,26 +756,41 @@ function Deploy({ wallet }) {
   };
   return (
     <main className="app">
-      <TopBar wallet={wallet} back="#/" title="Deploy Round" sub={`QIE ${CHAIN_ID === 1990 ? "mainnet" : `chain ${CHAIN_ID}`}`} />
-      <h1 className="h1">Put Round on QIE mainnet</h1>
+      <TopBar wallet={wallet} back="#/" title="Deploy Round" sub={NETWORK_NAME} />
+      <div className="seg" role="group" aria-label="Network">
+        <button className={NETWORK === "mainnet" ? "on" : ""} onClick={() => switchNetwork("mainnet")}>Mainnet</button>
+        <button className={NETWORK === "testnet" ? "on" : ""} onClick={() => switchNetwork("testnet")}>Testnet (free)</button>
+      </div>
+      <h1 className="h1">Put Round on {NETWORK_NAME}</h1>
       <p className="muted lead">Your wallet signs the deployment like any other transaction. No private key is copied anywhere, and the wallet that deploys gets no control over Round: the contract has no owner.</p>
+      {IS_TESTNET ? (
+        <div className="card pad stack tight">
+          <div className="kv"><span className="muted">Stablecoin</span><strong>Test QUSDC, deployed with Round</strong></div>
+          <div className="kv"><span className="muted">Names</span><strong>Test name registry (QIE ID isn't on testnet)</strong></div>
+          <div className="kv"><span className="muted">Gas</span><strong>free test QIE from qie.digital/faucet</strong></div>
+          <div className="kv"><span className="muted">Transactions</span><strong>3 approvals in your wallet</strong></div>
+        </div>
+      ) : (
       <div className="card pad stack tight">
         <div className="kv"><span className="muted">Stablecoin</span><strong>QUSDC {short("0x3F43DA82eC9A4f5285F10FaF1F26EcA7319E5DA5")}</strong></div>
         <div className="kv"><span className="muted">QIE ID, free names</span><strong>{short("0x8777d01d509D0eA71FB38F88F79867da558d5018")}</strong></div>
         <div className="kv"><span className="muted">QIE ID, paid names</span><strong>{short("0xCFBcBCA93c607590b211c81C7DBcdbd7eD6CC6ED")}</strong></div>
         <div className="kv"><span className="muted">Gas</span><strong>a little QIE in this wallet</strong></div>
       </div>
+      )}
       {DEPLOYED && !result && <Note>This app already points at Round {short(ROUND_ADDRESS)}. Deploying again makes a second, separate contract.</Note>}
       {hash && !result && <Note>Sent. <a href={`${EXPLORER}/tx/${hash}`} target="_blank" rel="noreferrer">Watch it on the explorer</a>.</Note>}
       {error && <Note kind="error">{error}</Note>}
       {result && (
         <div className="card pad stack tight">
-          <strong>Round is live.</strong>
+          <strong>Round is live on {NETWORK_NAME}.</strong>
           <div className="kv"><span className="muted">Contract</span><a href={`${EXPLORER}/address/${result.address}`} target="_blank" rel="noreferrer"><strong>{short(result.address)}</strong></a></div>
-          <div className="kv"><span className="muted">QIE ID check</span><strong>{result.check && !/^0x0+$/.test(result.check) ? "testtest99.qie resolves" : "couldn't confirm yet"}</strong></div>
+          {IS_TESTNET
+            ? <div className="kv"><span className="muted">Test QUSDC</span><strong>{short(result.token)}</strong></div>
+            : <div className="kv"><span className="muted">QIE ID check</span><strong>{result.check && !/^0x0+$/.test(result.check) ? "testtest99.qie resolves" : "couldn't confirm yet"}</strong></div>}
           <div className="addbar"><input readOnly value={result.address} aria-label="Contract address" onFocus={(e) => e.target.select()} /><button className="pill pill-ink pill-sm" onClick={() => { navigator.clipboard?.writeText(result.address); setCopied(true); }}>{copied ? "Copied" : "Copy"}</button></div>
-          <p className="muted sm">This browser now uses the new contract. Send the address to Claude so it can be built into the app for everyone.</p>
-          <a className="pill pill-accent pill-block" href="#/new">Start the demo circle</a>
+          <p className="muted sm">{IS_TESTNET ? "This browser now uses Round on testnet. Get test QUSDC and claim a test name from the app's home screen, then start a circle." : "This browser now uses the new contract. Send the address to Claude so it can be built into the app for everyone."}</p>
+          <a className="pill pill-accent pill-block" href={IS_TESTNET ? "#/app" : "#/new"}>{IS_TESTNET ? "Go to the app" : "Start the demo circle"}</a>
         </div>
       )}
       {!result && (
