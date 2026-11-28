@@ -1,5 +1,6 @@
-import { BrowserProvider, Contract, JsonRpcProvider, formatUnits, parseUnits, MaxUint256 } from "ethers";
+import { BrowserProvider, Contract, ContractFactory, JsonRpcProvider, formatUnits, parseUnits, MaxUint256 } from "ethers";
 import roundAbi from "./roundAbi.json";
+import { bytecode as roundBytecode } from "./roundBytecode.json";
 
 // ── QIE mainnet facts (verified on-chain, Nov 2026) ──
 export const CHAIN_ID = Number(import.meta.env.VITE_CHAIN_ID || 1990);
@@ -13,7 +14,15 @@ export const EXPLORER = "https://mainnet.qie.digital";
 export const QUSDC = import.meta.env.VITE_QUSDC || "0x3F43DA82eC9A4f5285F10FaF1F26EcA7319E5DA5";
 export const QUSDC_DECIMALS = 6;
 // Set after deployment (VITE_ROUND_ADDRESS in .env, or edit here).
-export const ROUND_ADDRESS = import.meta.env.VITE_ROUND_ADDRESS || "0x0000000000000000000000000000000000000000";
+// QIE ID record stores (verified on mainnet, Nov 2026)
+export const FREE_NAMES = "0x8777d01d509D0eA71FB38F88F79867da558d5018";
+export const PAID_NAMES = "0xCFBcBCA93c607590b211c81C7DBcdbd7eD6CC6ED";
+
+// The deployed Round contract. Set it here (or VITE_ROUND_ADDRESS) after deploying from #/deploy.
+// A browser that just deployed one also remembers it locally so the app works straight away.
+const BUILT_ADDRESS = import.meta.env.VITE_ROUND_ADDRESS || "0x0000000000000000000000000000000000000000";
+const savedAddress = (() => { try { return window.localStorage.getItem("round:address"); } catch { return null; } })();
+export const ROUND_ADDRESS = /^0x0+$/.test(BUILT_ADDRESS) && savedAddress ? savedAddress : BUILT_ADDRESS;
 export const DEX_URL = "https://www.dex.qie.digital/";
 
 const erc20Abi = [
@@ -193,3 +202,24 @@ export async function loadCircle(id) {
 }
 
 export { MaxUint256 };
+
+/** Deploy Round from the connected wallet (QIE Wallet signs; no private key leaves it). */
+export async function deployRound(onStep) {
+  const p = injected();
+  if (!p) throw new Error("No wallet found. Install QIE Wallet from qiewallet.me, then reload this page.");
+  await p.request({ method: "eth_requestAccounts" });
+  await ensureQie(p);
+  const bp = new BrowserProvider(p);
+  bp.pollingInterval = 1500;
+  const signer = await bp.getSigner();
+  const factory = new ContractFactory(roundAbi, roundBytecode, signer);
+  onStep?.("Approve the deployment in your wallet");
+  const c = await factory.deploy(QUSDC, FREE_NAMES, PAID_NAMES);
+  const tx = c.deploymentTransaction();
+  onStep?.("Deploying to QIE mainnet", tx?.hash);
+  await c.waitForDeployment();
+  const address = await c.getAddress();
+  const check = await new Contract(address, roundAbi, read).resolve("testtest99.qie").catch(() => null);
+  return { address, hash: tx?.hash, deployer: await signer.getAddress(), check };
+}
+export function rememberAddress(a) { try { window.localStorage.setItem("round:address", a); } catch { /* storage blocked */ } }

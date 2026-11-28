@@ -3,6 +3,7 @@ import Dial, { MiniDial } from "./Dial.jsx";
 import {
   ROUND_ADDRESS, EXPLORER, DEX_URL, connect, injected, resolveName, reverseName,
   trustSignal, loadCircle, roundRead, qusdcRead, signerContracts, withAllowance, fmt, toUnits, short,
+  deployRound, rememberAddress, CHAIN_ID,
 } from "./chain.js";
 
 const GITHUB = "https://github.com/GodlyDeveloper1/round";
@@ -583,6 +584,54 @@ function CircleView({ id, wallet }) {
   );
 }
 
+// ───────────────────────── deploy ─────────────────────────
+function Deploy({ wallet }) {
+  const [step, setStep] = useState(null);
+  const [hash, setHash] = useState(null);
+  const [result, setResult] = useState(null);
+  const [error, setError] = useState(null);
+  const [copied, setCopied] = useState(false);
+  const go = async () => {
+    setError(null); setResult(null); setHash(null);
+    try {
+      const r = await deployRound((s, h) => { setStep(s); if (h) setHash(h); });
+      rememberAddress(r.address);
+      setResult(r);
+    } catch (e) { setError(describeErr(e)); } finally { setStep(null); }
+  };
+  return (
+    <main className="app">
+      <TopBar wallet={wallet} back="#/" title="Deploy Round" sub={`QIE ${CHAIN_ID === 1990 ? "mainnet" : `chain ${CHAIN_ID}`}`} />
+      <h1 className="h1">Put Round on QIE mainnet</h1>
+      <p className="muted lead">Your wallet signs the deployment like any other transaction. No private key is copied anywhere, and the wallet that deploys gets no control over Round: the contract has no owner.</p>
+      <div className="card pad stack tight">
+        <div className="kv"><span className="muted">Stablecoin</span><strong>QUSDC {short("0x3F43DA82eC9A4f5285F10FaF1F26EcA7319E5DA5")}</strong></div>
+        <div className="kv"><span className="muted">QIE ID, free names</span><strong>{short("0x8777d01d509D0eA71FB38F88F79867da558d5018")}</strong></div>
+        <div className="kv"><span className="muted">QIE ID, paid names</span><strong>{short("0xCFBcBCA93c607590b211c81C7DBcdbd7eD6CC6ED")}</strong></div>
+        <div className="kv"><span className="muted">Gas</span><strong>a little QIE in this wallet</strong></div>
+      </div>
+      {DEPLOYED && !result && <Note>This app already points at Round {short(ROUND_ADDRESS)}. Deploying again makes a second, separate contract.</Note>}
+      {hash && !result && <Note>Sent. <a href={`${EXPLORER}/tx/${hash}`} target="_blank" rel="noreferrer">Watch it on the explorer</a>.</Note>}
+      {error && <Note kind="error">{error}</Note>}
+      {result && (
+        <div className="card pad stack tight">
+          <strong>Round is live.</strong>
+          <div className="kv"><span className="muted">Contract</span><a href={`${EXPLORER}/address/${result.address}`} target="_blank" rel="noreferrer"><strong>{short(result.address)}</strong></a></div>
+          <div className="kv"><span className="muted">QIE ID check</span><strong>{result.check && !/^0x0+$/.test(result.check) ? "testtest99.qie resolves" : "couldn't confirm yet"}</strong></div>
+          <div className="addbar"><input readOnly value={result.address} aria-label="Contract address" onFocus={(e) => e.target.select()} /><button className="pill pill-ink pill-sm" onClick={() => { navigator.clipboard?.writeText(result.address); setCopied(true); }}>{copied ? "Copied" : "Copy"}</button></div>
+          <p className="muted sm">This browser now uses the new contract. Send the address to Claude so it can be built into the app for everyone.</p>
+          <a className="pill pill-accent pill-block" href="#/new">Start the demo circle</a>
+        </div>
+      )}
+      {!result && (
+        <button className="pill pill-ink pill-block pill-lg sticky-cta" onClick={wallet.account ? go : wallet.connect} disabled={!!step}>
+          {step || (wallet.account ? "Deploy with QIE Wallet" : "Connect QIE Wallet")}
+        </button>
+      )}
+    </main>
+  );
+}
+
 // ───────────────────────── app ─────────────────────────
 export default function App() {
   const route = useRoute();
@@ -590,6 +639,7 @@ export default function App() {
   const m = route.match(/^\/c\/(\d+)/);
   if (m) return <CircleView id={m[1]} wallet={wallet} />;
   if (route.startsWith("/new")) return <Create wallet={wallet} />;
+  if (route.startsWith("/deploy")) return <Deploy wallet={wallet} />;
   if (route.startsWith("/app") || route.startsWith("/mine")) return <Home wallet={wallet} />;
   return <Landing wallet={wallet} />;
 }
