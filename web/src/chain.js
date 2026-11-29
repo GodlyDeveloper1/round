@@ -50,7 +50,9 @@ export const PAID_NAMES = NET.paidNames;
 
 // The deployed Round contract. Built in for mainnet once deployed (VITE_ROUND_ADDRESS or edit here);
 // a browser that deployed one from #/deploy remembers it, per network.
-const BUILT_ADDRESS = NETWORK === "mainnet" || NETWORK === "local" ? import.meta.env.VITE_ROUND_ADDRESS || ZERO : ZERO;
+// Round on QIE mainnet, deployed 29 Nov 2026 (tx 0xabe492990d74454b0c9650b5549582b3073497491f249402eeab5fd3b508fc66).
+export const MAINNET_ROUND = "0xbCafe605a9D4Df5f20c8509EDE0Fba39E2C41e60";
+const BUILT_ADDRESS = NETWORK === "local" ? import.meta.env.VITE_ROUND_ADDRESS || ZERO : NETWORK === "mainnet" ? import.meta.env.VITE_ROUND_ADDRESS || MAINNET_ROUND : ZERO;
 const savedAddress = store.get(k("address"));
 export const ROUND_ADDRESS = /^0x0+$/.test(BUILT_ADDRESS) && savedAddress ? savedAddress : BUILT_ADDRESS;
 export function switchNetwork(net) { store.set("round:network", net); window.location.href = window.location.pathname + window.location.hash; }

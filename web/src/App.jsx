@@ -789,8 +789,8 @@ function Deploy({ wallet }) {
             ? <div className="kv"><span className="muted">Test QUSDC</span><strong>{short(result.token)}</strong></div>
             : <div className="kv"><span className="muted">QIE ID check</span><strong>{result.check && !/^0x0+$/.test(result.check) ? "testtest99.qie resolves" : "couldn't confirm yet"}</strong></div>}
           <div className="addbar"><input readOnly value={result.address} aria-label="Contract address" onFocus={(e) => e.target.select()} /><button className="pill pill-ink pill-sm" onClick={() => { navigator.clipboard?.writeText(result.address); setCopied(true); }}>{copied ? "Copied" : "Copy"}</button></div>
-          <p className="muted sm">{IS_TESTNET ? "This browser now uses Round on testnet. Get test QUSDC and claim a test name from the app's home screen, then start a circle." : "This browser now uses the new contract. Send the address to Claude so it can be built into the app for everyone."}</p>
-          <a className="pill pill-accent pill-block" href={IS_TESTNET ? "#/app" : "#/new"}>{IS_TESTNET ? "Go to the app" : "Start the demo circle"}</a>
+          <p className="muted sm">{IS_TESTNET ? "This browser now uses Round on testnet. Get test QUSDC and claim a test name from the app's home screen, then start a circle." : "This browser now uses the new contract."}</p>
+          <a className="pill pill-accent pill-block" href={IS_TESTNET ? "#/app" : "#/new"}>{IS_TESTNET ? "Go to the app" : "Start a circle"}</a>
         </div>
       )}
       {!result && (

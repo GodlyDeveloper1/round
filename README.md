@@ -50,8 +50,9 @@ When QIE opens trust scores to apps, the signal will switch to them.
 ```
 contracts/Round.sol           the protocol (one contract, many circles)
 contracts/mocks/Mocks.sol     test-only QUSDC and QIE ID record stores
-test/Round.test.js            21 tests, including a randomized conservation check
-scripts/deploy.js             mainnet deployment (chain 1990)
+test/Round.test.js            22 tests, including a randomized conservation check
+contracts/testnet/            testnet-only TestQUSDC (faucet) and TestNames (QIE ID stand-in)
+scripts/deploy.js             CLI deployment (the app's #/deploy page is the keyless way)
 scripts/local-demo.js         local end-to-end fixture
 web/                          the app (Vite + React + ethers v6)
 ```
@@ -62,22 +63,19 @@ web/                          the app (Vite + React + ethers v6)
 npm install --legacy-peer-deps
 npx hardhat test
 
-# deploy to QIE mainnet (needs a little QIE for gas)
-PRIVATE_KEY=0x... npx hardhat run scripts/deploy.js --network qie
-
-# app
-cd web && npm install --legacy-peer-deps
-echo "VITE_ROUND_ADDRESS=0x<deployed address>" > .env
+# app (already points at the mainnet contract)
+cd web && npm install
 npm run dev
+# deploy your own copy: open http://localhost:5173/#/deploy and sign in QIE Wallet
+# free testnet run:   open http://localhost:5173/?net=testnet#/deploy
 ```
 
 The Hardhat config compiles with the `solc` npm package, so no compiler download is needed.
 
 ## Deployed
 
-- Network: QIE mainnet (chain 1990)
-- Round contract: _see `DEPLOYMENT.md`_
-- App: _see `DEPLOYMENT.md`_
+- **Round on QIE mainnet:** [`0xbCafe605a9D4Df5f20c8509EDE0Fba39E2C41e60`](https://mainnet.qie.digital/address/0xbCafe605a9D4Df5f20c8509EDE0Fba39E2C41e60), source fully verified on the explorer
+- Details: [`DEPLOYMENT.md`](DEPLOYMENT.md)
 
 ## License
 
