@@ -131,12 +131,39 @@ export async function connect() {
   return acct;
 }
 
+/** QIE Wallet's own gas pre-check sometimes fails with "missing revert data" even for valid transactions.
+ *  So Round estimates gas itself on the public QIE RPC and hands the wallet a ready gas limit.
+ *  A real revert still surfaces, with its reason, from that estimate. */
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+function gasSafe(signer) {
+  return new Proxy(signer, {
+    get(t, prop) {
+      if (prop === "sendTransaction") {
+        return async (tx) => {
+          if (tx.gasLimit == null) {
+            const from = await t.getAddress();
+            let g, last;
+            for (let i = 0; i < 4 && g == null; i++) {
+              try { g = await read.estimateGas({ ...tx, from }); } catch (e) { last = e; await sleep(1500); }
+            }
+            if (g == null) throw last;
+            tx = { ...tx, gasLimit: (g * 13n) / 10n + 20000n };
+          }
+          return t.sendTransaction(tx);
+        };
+      }
+      const v = Reflect.get(t, prop, t);
+      return typeof v === "function" ? v.bind(t) : v;
+    },
+  });
+}
+
 export async function signerContracts() {
   const p = injected();
   await ensureQie(p);
   const bp = new BrowserProvider(p);
   bp.pollingInterval = 1500;
-  const signer = await bp.getSigner();
+  const signer = gasSafe(await bp.getSigner());
   return {
     signer,
     round: new Contract(ROUND_ADDRESS, roundAbi, signer),
@@ -338,7 +365,7 @@ export async function swapForQusdc({ from, amountIn, slippageBps = 200, onStep }
   await ensureQie(p);
   const bp = new BrowserProvider(p);
   bp.pollingInterval = 1500;
-  const signer = await bp.getSigner();
+  const signer = gasSafe(await bp.getSigner());
   const owner = await signer.getAddress();
   const router = new Contract(DEX_ROUTER, routerAbi, signer);
   const quoted = await quoteQusdc(amountIn);
@@ -348,7 +375,7 @@ export async function swapForQusdc({ from, amountIn, slippageBps = 200, onStep }
   try {
     if (from === "QIE") {
       onStep?.("Confirm the swap in QIE Wallet");
-      tx = await router.swapExactETHForTokens(minOut, PATH, owner, deadline, { value: amountIn, gasLimit: 250000n });
+      tx = await router.swapExactETHForTokens(minOut, PATH, owner, deadline, { value: amountIn });
     } else {
       const wqie = new Contract(WQIE, erc20Abi, signer);
       if ((await wqie.allowance(owner, DEX_ROUTER)) < amountIn) {
@@ -356,7 +383,7 @@ export async function swapForQusdc({ from, amountIn, slippageBps = 200, onStep }
         await (await wqie.approve(DEX_ROUTER, amountIn)).wait();
       }
       onStep?.("Confirm the swap in QIE Wallet");
-      tx = await router.swapExactTokensForTokens(amountIn, minOut, PATH, owner, deadline, { gasLimit: 250000n });
+      tx = await router.swapExactTokensForTokens(amountIn, minOut, PATH, owner, deadline);
     }
   } catch (e) { throw new Error(explain(e)); }
   onStep?.("Waiting for QIE to confirm");
