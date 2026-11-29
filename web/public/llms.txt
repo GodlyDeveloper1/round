@@ -6,6 +6,7 @@ Round fixes the one known failure of rotating savings circles: a member who has 
 
 ## Live
 - App: https://round-theta.vercel.app
+- Demo video: https://youtu.be/K5OQwxgaMfg
 - Contract (QIE mainnet, chain 1990): 0xbCafe605a9D4Df5f20c8509EDE0Fba39E2C41e60
 - Source: fully verified on https://mainnet.qie.digital/address/0xbCafe605a9D4Df5f20c8509EDE0Fba39E2C41e60
 - Code: https://github.com/GodlyDeveloper1/round

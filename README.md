@@ -2,6 +2,10 @@
 
 **Savings circles that enforce themselves.** Built on QIE mainnet for QIE Hackathon 3.0.
 
+**Live app:** https://round-theta.vercel.app  
+**Demo video (87 s):** https://youtu.be/K5OQwxgaMfg  
+**Contract (verified):** [0xbCafe605a9D4Df5f20c8509EDE0Fba39E2C41e60](https://mainnet.qie.digital/address/0xbCafe605a9D4Df5f20c8509EDE0Fba39E2C41e60)
+
 Rotating savings circles are one of the most widely used financial tools in the world, on every continent. N people each pay a fixed amount every period, and one of them takes the whole pot each period, in turns.
 
 They have one known flaw. A member who has already collected the pot can stop paying, and the members at the end of the line lose money they have already paid in. Round fixes that flaw with a contract on QIE.

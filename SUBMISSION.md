@@ -42,7 +42,7 @@ Round runs the circle as a QIE smart contract:
 - App and landing page: https://round-theta.vercel.app
 - Tested end to end on QIE testnet with three wallets (create by name, join, pay, automatic payout)
 - Source: https://github.com/GodlyDeveloper1/round
-- Demo video: `<VIDEO_URL>`
+- Demo video: https://youtu.be/K5OQwxgaMfg
 
 ## Why it can get real usage
 
