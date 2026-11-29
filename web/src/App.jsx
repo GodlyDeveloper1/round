@@ -39,8 +39,9 @@ function useWallet() {
   useEffect(() => {
     const p = injected();
     if (!p) return;
-    p.request({ method: "eth_accounts" }).then((a) => a[0] && setAccount(a[0])).catch(() => {});
-    const onAcc = (a) => setAccount(a[0] || null);
+    const off = () => { try { return localStorage.getItem("round:disconnected") === "1"; } catch { return false; } };
+    if (!off()) p.request({ method: "eth_accounts" }).then((a) => a[0] && setAccount(a[0])).catch(() => {});
+    const onAcc = (a) => { if (!off()) setAccount(a[0] || null); };
     p.on?.("accountsChanged", onAcc);
     p.on?.("chainChanged", () => window.location.reload());
     return () => p.removeListener?.("accountsChanged", onAcc);
@@ -55,14 +56,31 @@ function useWallet() {
   const doConnect = async () => {
     setError(null);
     if (!injected()) return showGet();
-    try { setAccount(await connect()); }
+    try { setAccount(await connect()); try { localStorage.removeItem("round:disconnected"); } catch {} }
     catch (e) {
       if (/cancelled/i.test(e.message)) setError(e.message);
       else if (!isQieWallet()) showGet(e.message);
       else setError(e.message);
     }
   };
-  return { account, name, balance, error, connect: doConnect, refresh: () => refresh(account), need, showGet, closeGet: () => setNeed(null) };
+  // Opens QIE Wallet's account picker, so a user can move to another account without leaving the page.
+  const switchAccount = async () => {
+    setError(null);
+    const p = injected();
+    if (!p) return showGet();
+    try {
+      try { await p.request({ method: "wallet_requestPermissions", params: [{ eth_accounts: {} }] }); } catch (e) { if (e?.code === 4001) throw e; }
+      try { localStorage.removeItem("round:disconnected"); } catch {}
+      setAccount(await connect());
+    } catch (e) { if (e?.code !== 4001) setError(e.message); }
+  };
+  const disconnect = async () => {
+    const p = injected();
+    try { await p?.request({ method: "wallet_revokePermissions", params: [{ eth_accounts: {} }] }); } catch { /* not every wallet supports it */ }
+    try { localStorage.setItem("round:disconnected", "1"); } catch {}
+    setAccount(null); setBalance(null);
+  };
+  return { account, name, balance, error, connect: doConnect, switchAccount, disconnect, refresh: () => refresh(account), need, showGet, closeGet: () => setNeed(null) };
 }
 
 function useCountdown(ts) {
@@ -137,8 +155,41 @@ function TopBar({ wallet, back, title, sub, action }) {
       {back ? <a className="iconbtn" href={back} aria-label="Back"><Icon d={I.back} /></a> : <a href="#/" className="brand"><Logo /><span>Round</span></a>}
       {title && <div className="topbar-title"><strong>{title}</strong>{sub && <span>{sub}</span>}</div>}
       {action || (wallet.account
-        ? <span className="walletchip" title={wallet.account}>{wallet.name || short(wallet.account)}</span>
+        ? <WalletMenu wallet={wallet} />
         : <button className="pill pill-ink pill-sm" onClick={wallet.connect}>Connect</button>)}
+    </div>
+  );
+}
+
+function WalletMenu({ wallet }) {
+  const [open, setOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const ref = useRef(null);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
+    const esc = (e) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("pointerdown", away); document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("pointerdown", away); document.removeEventListener("keydown", esc); };
+  }, [open]);
+  return (
+    <div className="wmenu" ref={ref}>
+      <button className="walletchip" aria-haspopup="menu" aria-expanded={open} title={wallet.account} onClick={() => setOpen((o) => !o)}>
+        <i className="wdot" aria-hidden="true" />{wallet.name || short(wallet.account)}
+      </button>
+      {open && (
+        <div className="wpop" role="menu">
+          <div className="wpop-head">
+            <strong>{wallet.name || "QIE Wallet"}</strong>
+            <span className="muted sm">{short(wallet.account)}{wallet.balance != null && `, ${fmt(wallet.balance)} QUSDC`}</span>
+          </div>
+          <button role="menuitem" onClick={() => { navigator.clipboard?.writeText(wallet.account); setCopied(true); setTimeout(() => setCopied(false), 1200); }}>{copied ? "Address copied" : "Copy address"}</button>
+          <a role="menuitem" href={`#/r/${wallet.name || wallet.account}`} onClick={() => setOpen(false)}>My reputation</a>
+          <a role="menuitem" href="#/get-qusdc" onClick={() => setOpen(false)}>Get QUSDC</a>
+          <button role="menuitem" onClick={() => { setOpen(false); wallet.switchAccount(); }}>Switch account</button>
+          <button role="menuitem" className="wdanger" onClick={() => { setOpen(false); wallet.disconnect(); }}>Disconnect</button>
+        </div>
+      )}
     </div>
   );
 }

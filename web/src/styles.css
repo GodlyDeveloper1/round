@@ -379,3 +379,16 @@ a.plain { text-decoration: none; } a.plain:hover { color: var(--accent); }
 
 .recv { background: var(--bg); display: flex; flex-direction: column; gap: 4px; }
 .recv small { font-size: 16px; font-weight: 700; }
+
+/* wallet menu */
+.wmenu { position: relative; }
+button.walletchip { border: 0; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; color: var(--ink); font-family: inherit; transition: transform .15s ease; }
+button.walletchip:active { transform: scale(.97); }
+.wdot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex: none; box-shadow: 0 0 0 3px var(--accent-soft); }
+.wpop { position: absolute; right: 0; top: calc(100% + 8px); z-index: 60; min-width: 230px; background: var(--card); border-radius: 20px; padding: 8px; display: flex; flex-direction: column; box-shadow: 0 18px 40px rgba(20, 30, 70, .16); transform-origin: top right; animation: wpop .18s cubic-bezier(.2, .9, .3, 1.2); }
+.wpop-head { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 2px; border-bottom: 1px solid var(--track); margin-bottom: 4px; }
+.wpop button, .wpop a { text-align: left; border: 0; background: none; font: inherit; font-weight: 600; font-size: 15px; color: var(--ink); text-decoration: none; padding: 11px 12px; border-radius: 12px; cursor: pointer; }
+.wpop button:hover, .wpop a:hover, .wpop button:focus-visible, .wpop a:focus-visible { background: var(--bg); outline: none; }
+.wpop .wdanger { color: var(--muted); }
+@keyframes wpop { from { opacity: 0; transform: scale(.92) translateY(-4px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .wpop { animation: none; } }
