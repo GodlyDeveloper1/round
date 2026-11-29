@@ -74,6 +74,7 @@ The Hardhat config compiles with the `solc` npm package, so no compiler download
 
 ## Deployed
 
+- **App:** https://round-theta.vercel.app
 - **Round on QIE mainnet:** [`0xbCafe605a9D4Df5f20c8509EDE0Fba39E2C41e60`](https://mainnet.qie.digital/address/0xbCafe605a9D4Df5f20c8509EDE0Fba39E2C41e60), source fully verified on the explorer
 - Details: [`DEPLOYMENT.md`](DEPLOYMENT.md)
 

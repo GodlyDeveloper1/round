@@ -2,6 +2,7 @@
 
 | | |
 |---|---|
+| App | https://round-theta.vercel.app (Vercel) |
 | Network | QIE mainnet (chain 1990) |
 | Round contract | [`0xbCafe605a9D4Df5f20c8509EDE0Fba39E2C41e60`](https://mainnet.qie.digital/address/0xbCafe605a9D4Df5f20c8509EDE0Fba39E2C41e60) |
 | Source | Fully verified on the QIE explorer (Solidity 0.8.24, optimizer 200 runs) |

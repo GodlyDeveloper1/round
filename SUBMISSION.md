@@ -31,7 +31,7 @@ Round runs the circle as a QIE smart contract:
 ## What's live
 
 - Round contract on QIE mainnet: [`0xbCafe605a9D4Df5f20c8509EDE0Fba39E2C41e60`](https://mainnet.qie.digital/address/0xbCafe605a9D4Df5f20c8509EDE0Fba39E2C41e60) (source fully verified)
-- App and landing page: `<APP_URL>`
+- App and landing page: https://round-theta.vercel.app
 - Tested end to end on QIE testnet with three wallets (create by name, join, pay, automatic payout)
 - Source: https://github.com/GodlyDeveloper1/round
 - Demo video: `<VIDEO_URL>`
