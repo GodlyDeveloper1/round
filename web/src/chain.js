@@ -236,7 +236,7 @@ export async function trustSignal(address, hasName) {
     const done = Number(r.circlesCompleted), defaults = Number(r.defaults);
     const pts = Math.min(done * 10, 40) - defaults * 40;
     score += pts;
-    parts.push([`Round: ${done} circles completed, ${defaults} defaults`, pts]);
+    parts.push([`Round: ${done} ${done === 1 ? "circle" : "circles"} completed, ${defaults} ${defaults === 1 ? "default" : "defaults"}`, pts]);
   } catch { /* contract not deployed yet */ }
   return { score: Math.max(0, Math.min(100, score)), parts };
 }

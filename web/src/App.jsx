@@ -9,6 +9,7 @@ import {
   dexBalances, quoteQusdc, swapForQusdc, parseQie, fmtQie, DEX_ROUTER,
 } from "./chain.js";
 import { formatUnits } from "ethers";
+const money = (x) => Number(x || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const num = (v) => Number(formatUnits(v ?? 0n, 6));
 const QIE_WALLET_URL = "https://qiewallet.me/";
 
@@ -816,9 +817,9 @@ function Create({ wallet }) {
       </div>
 
       <div className="card pad trio">
-        <div><span className="muted sm">Each pays</span><strong>{amt.toFixed(2)}</strong></div>
-        <div><span className="muted sm">Pot</span><strong>{(amt * n).toFixed(2)}</strong></div>
-        <div><span className="muted sm">Deposit</span><strong>{(amt * Number(mult)).toFixed(2)}</strong></div>
+        <div><span className="muted sm">Each pays</span><strong>{money(amt)}</strong></div>
+        <div><span className="muted sm">Pot</span><strong>{money((amt * n))}</strong></div>
+        <div><span className="muted sm">Deposit</span><strong>{money((amt * Number(mult)))}</strong></div>
       </div>
       <p className="muted xs pad-x">Trust signal: holds a QIE ID (30), QIE transaction history (up to 30), circles completed on Round (up to 40), minus 40 per recorded default. Round will use QIE ID trust scores when they open to apps.</p>
 
