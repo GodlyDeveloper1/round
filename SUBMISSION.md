@@ -33,14 +33,15 @@ Round runs the circle as a QIE smart contract:
 1. **QUSDC**: the unit for every contribution, deposit and pot.
 2. **QIE ID**: on-chain name resolution inside the contract (free and paid record stores), and reverse lookup in the app.
 3. **QIE Wallet**: EIP-6963 discovery (`me.qiewallet`), chain switching to 1990, and every signature.
-4. **QIEDEX**: one-tap route for members who need QUSDC.
+4. **QIEDEX**: an in-app Get QUSDC page swaps QIE or WQIE for QUSDC straight through QIEDEX's router, signed in QIE Wallet.
 5. **Trust**: QIE ID trust scores are not yet readable by apps (QIE lists Trust Scores 2.0 for Dec 2026). Round shows a transparent trust signal from chain data and its own reputation record, and sorts the payout order by it. It will switch to QIE's score when that is available.
 
 ## What's live
 
 - Round contract on QIE mainnet: [`0xbCafe605a9D4Df5f20c8509EDE0Fba39E2C41e60`](https://mainnet.qie.digital/address/0xbCafe605a9D4Df5f20c8509EDE0Fba39E2C41e60) (source fully verified)
 - App and landing page: https://round-theta.vercel.app
-- Tested end to end on QIE testnet with three wallets (create by name, join, pay, automatic payout)
+- Circle #1 completed on mainnet: two members joined with QUSDC deposits, both pots were paid out automatically, and both deposits were withdrawn, leaving 0 QUSDC in the contract
+- Tested end to end on QIE testnet with three wallets (create by name, join, pay, automatic payout), plus 23 automated contract tests
 - Source: https://github.com/GodlyDeveloper1/round
 - Demo video: https://youtu.be/K5OQwxgaMfg
 
@@ -53,4 +54,4 @@ A circle of 10 members running weekly makes at least 10 joins and 100 contributi
 - Use QIE ID trust scores (2.0) for entry gates and payout order once they're open to apps.
 - QIE ID trust bonds as an optional deposit.
 - Bid-style circles, where members bid for early turns, a common variant of savings circles.
-- Reminders before each deadline.
+- Push reminders before each deadline, on top of today's calendar export.
