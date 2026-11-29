@@ -503,7 +503,7 @@ function Landing({ wallet }) {
           <ul>
             <li><b>0</b><span>admin keys or owner functions</span></li>
             <li><b>100%</b><span>of each pot paid to members, no Round fee</span></li>
-            <li><b>22</b><span>automated tests, including a randomised check that money is never lost or created</span></li>
+            <li><b>23</b><span>automated tests, including a randomised check that money is never lost or created</span></li>
             <li><b>1</b><span>public contract holding every circle, source verified</span></li>
           </ul>
         </div>
