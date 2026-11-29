@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import Dial, { MiniDial } from "./Dial.jsx";
 import { useReveal, useScrollProgress, CountUp, Rise } from "./Motion.jsx";
+import { circleCalendar, download, simulate } from "./extras.js";
 import {
   ROUND_ADDRESS, EXPLORER, DEX_URL, connect, injected, resolveName, reverseName,
   trustSignal, loadCircle, roundRead, qusdcRead, signerContracts, withAllowance, fmt, toUnits, short,
@@ -125,6 +126,8 @@ const I = {
   shield: "M12 3l7 3v6c0 4-3 7.5-7 9-4-1.5-7-5-7-9V6l7-3z",
   close: "M6 6l12 12M18 6L6 18",
   plus: "M12 5v14M5 12h14",
+  cal: "M7 3v3M17 3v3M4 8h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z",
+  search: "M11 4a7 7 0 1 1 0 14 7 7 0 0 1 0-14zM20 20l-4-4",
 };
 
 function TopBar({ wallet, back, title, sub, action }) {
@@ -326,6 +329,73 @@ const FAQ = [
   ["What if not everyone joins?", "After the join window anyone can cancel the circle, and every deposit can be withdrawn in full."],
 ];
 
+const SIM_NAMES = ["ada.qie", "kofi.qie", "mei.qie", "sam.qie"];
+const SIM_START = [[false, false, false, false], [false, false, false, false], [true, false, false, false], [false, false, false, false]];
+
+function RulesSimulator() {
+  const [miss, setMiss] = useState(SIM_START);
+  const [mult, setMult] = useState(1);
+  const C = 100;
+  const res = simulate({ n: 4, C, depositMult: mult, miss });
+  const toggle = (p, i) => setMiss((m) => m.map((row, pp) => row.map((v, ii) => (pp === p && ii === i ? !v : v))));
+  const say = (n) => {
+    const nm = SIM_NAMES[n.i];
+    if (n.kind === "cover") return `${nm} missed before their turn. Their deposit covered it, so the pot stayed whole.`;
+    if (n.kind === "forfeit") return `${nm} missed after collecting. Their deposit went straight into the pot. Default recorded.`;
+    if (n.kind === "short") return `${nm}'s deposit ran out: ${n.amt} short. Default recorded.`;
+    if (n.kind === "refill") return `${nm}'s pot refilled their deposit first (${n.amt}).`;
+    if (n.kind === "restitution") return `${n.amt} of ${nm}'s pot went to ${SIM_NAMES[n.to]}, who they had shorted.`;
+    return "";
+  };
+  const honest = res.members.every((m, i) => miss.some((row) => row[i]) || m.net >= 0);
+  return (
+    <section id="simulate" className="wrap block">
+      <h2 data-reveal>Break a circle. Watch Round hold.</h2>
+      <p className="lead-l" data-reveal>Four members, 100 QUSDC a month. Tap any square to make someone miss a payment. This runs Round's exact settlement rules, the same logic tested against the live contract.</p>
+      <div className="sim" data-reveal>
+        <div className="sim-grid" role="grid" aria-label="Who pays each month">
+          <div className="sim-h" />
+          {SIM_NAMES.map((n) => <div key={n} className="sim-h">{n}</div>)}
+          {miss.map((row, p) => (
+            <React.Fragment key={p}>
+              <div className="sim-row">Month {p + 1}<small>{SIM_NAMES[p]} collects</small></div>
+              {row.map((v, i) => (
+                <button key={i} className={`sim-cell ${v ? "miss" : "paid"} ${i === p ? "rcpt" : ""}`} onClick={() => toggle(p, i)} aria-pressed={v}
+                  aria-label={`${SIM_NAMES[i]}, month ${p + 1}: ${v ? "missed" : "paid"}`}>{v ? "Missed" : "Paid"}</button>
+              ))}
+            </React.Fragment>
+          ))}
+        </div>
+        <div className="sim-side">
+          <div className="seg" role="group" aria-label="Deposit size">
+            {[1, 2].map((k) => <button key={k} className={mult === k ? "on" : ""} onClick={() => setMult(k)}>Deposit {k}x</button>)}
+          </div>
+          <div className="sim-res">
+            {res.members.map((m, i) => (
+              <div key={i} className={`sim-m ${m.defaulted ? "bad" : ""}`}>
+                <strong>{SIM_NAMES[i]}</strong>
+                <span className="xs muted">put in {m.paidIn}, got back {m.received}</span>
+                <b className={m.net > 0 ? "pos" : m.net < 0 ? "neg" : ""}>{m.net > 0 ? `+${m.net}` : m.net < 0 ? `−${-m.net}` : "±0"}</b>
+                <span className="xs b">{m.net === 0 ? (m.defaulted ? "paid it all through the deposit" : "made whole") : m.net > 0 ? "came out ahead" : "lost money"}</span>
+                {m.defaulted && <em>default recorded</em>}
+              </div>
+            ))}
+          </div>
+          <ol className="sim-log">
+            {res.log.map((l) => (
+              <li key={l.p}>
+                <strong>Month {l.p + 1}:</strong> {SIM_NAMES[l.p]} receives {l.net}.
+                {l.notes.map((n, k) => <span key={k} className="lognote">{say(n)}</span>)}
+              </li>
+            ))}
+          </ol>
+          <p className={`sim-verdict ${honest ? "" : "warn"}`}>{honest ? "Everyone who paid every month came out even or ahead." : "Someone who paid every month lost money. Raise the deposit to protect them."}</p>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function Landing({ wallet }) {
   useReveal("landing");
   const scrolled = useScrolled();
@@ -335,7 +405,7 @@ function Landing({ wallet }) {
       <header className={`lhead ${scrolled ? "scrolled" : ""}`}>
         <div className="wrap lhead-in">
           <a href="#/" className="brand"><Logo size={30} /><span>Round</span></a>
-          <nav><a href="#how">How it works</a><a href="#why">Why Round</a><a href="#safety">Safety</a><a href="#faq">FAQ</a></nav>
+          <nav><a href="#how">How it works</a><a href="#simulate">Try it</a><a href="#safety">Safety</a><a href="#/circles">Circles</a><a href="#faq">FAQ</a></nav>
           <a className="pill pill-ink" href="#/app">Launch app</a>
         </div>
       </header>
@@ -382,6 +452,8 @@ function Landing({ wallet }) {
       </section>
 
       <PinnedRotation />
+
+      <RulesSimulator />
 
       <section id="why" className="wrap block">
         <h2 data-reveal>A circle, without the risk.</h2>
@@ -494,8 +566,10 @@ function Landing({ wallet }) {
       <footer className="wrap lfoot">
         <a href="#/" className="brand"><Logo size={24} /><span>Round</span></a>
         <span>Savings circles that enforce themselves. Built on QIE.</span>
+        <a href="#/circles">All circles</a>
+        <a href="#/r">Reputation</a>
+        <a href="#/build">Build on Round</a>
         <a href={`${EXPLORER}/address/${ROUND_ADDRESS}`} target="_blank" rel="noreferrer">Verified contract</a>
-        <a href="#/app">Launch app</a>
       </footer>
     </main>
   );
@@ -574,6 +648,10 @@ function Home({ wallet }) {
             })}
           </div>
 
+          <div className="quick">
+            <a href="#/circles" className="card quickcard"><Icon d={I.search} /><span><strong>Explore circles</strong><small>Every circle on QIE, live</small></span></a>
+            <a href={`#/r/${wallet.name || wallet.account}`} className="card quickcard"><Icon d={I.shield} /><span><strong>My reputation</strong><small>Your on-chain record</small></span></a>
+          </div>
           <form className="lookup" onSubmit={(e) => { e.preventDefault(); if (lookup) window.location.hash = `#/c/${lookup}`; }}>
             <label htmlFor="lk" className="vh">Open a circle by number</label>
             <input id="lk" placeholder="Open a circle by number" inputMode="numeric" value={lookup} onChange={(e) => setLookup(e.target.value.replace(/\D/g, ""))} />
@@ -789,7 +867,7 @@ function CircleView({ id, wallet }) {
             <div key={m.address} className="mrow">
               <span className={`avatar ${m.defaulted ? "av-faded" : m.collected ? "av-ink" : i === c.period && c.status === "Active" ? "av-accent" : "av-grey"}`}>{initial(m)}</span>
               <div className="grow">
-                <strong>{label(m)} {i === meIdx && <span className="muted w5">(you)</span>}</strong>
+                <strong><a className="plain" href={`#/r/${m.name || m.address}`}>{label(m)}</a> {i === meIdx && <span className="muted w5">(you)</span>}</strong>
                 <span className="muted xs">{m.defaulted ? "Defaulted, recorded on-chain" : status}</span>
               </div>
               {paidNow ? <span className="okmark"><Icon d={I.check} label={c.status === "Forming" ? "Joined" : "Paid"} /></span>
@@ -806,6 +884,11 @@ function CircleView({ id, wallet }) {
         </div>
       )}
 
+      {c.status === "Active" && (
+        <button className="pill pill-white pill-block" onClick={() => download(`round-${c.id}-deadlines.ics`, circleCalendar(c, share, label))}>
+          <Icon d={I.cal} /> Add every deadline to my calendar
+        </button>
+      )}
       <p className="muted sm inline-note"><Icon d={I.shield} /> <span>Each member's {fmt(c.deposit)} QUSDC deposit backs this circle.</span></p>
 
       {actionErr && <Note kind="error">{actionErr}</Note>}
@@ -855,6 +938,170 @@ function CircleView({ id, wallet }) {
           <button className="pill pill-accent pill-block pill-lg" onClick={sheet === "join" ? join : pay} disabled={!!busy}>{busy || "Confirm in QIE Wallet"}</button>
         </Sheet>
       )}
+    </main>
+  );
+}
+
+// ───────────────────────── reputation passport ─────────────────────────
+function Reputation({ who, wallet }) {
+  const [q, setQ] = useState(who || "");
+  const [data, setData] = useState(null);
+  const [err, setErr] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const look = useCallback(async (value) => {
+    setErr(null); setData(null);
+    if (!value) return;
+    setBusy(true);
+    try {
+      const res = await resolveName(value);
+      if (!res?.address) { setErr(`${value} isn't a QIE ID or wallet address.`); return; }
+      const name = res.name || (await reverseName(res.address));
+      const [r, ids, trust] = await Promise.all([roundRead.reputation(res.address), roundRead.circlesOf(res.address), trustSignal(res.address, Boolean(name))]);
+      const rep = { joined: Number(r.circlesJoined), completed: Number(r.circlesCompleted), onTime: Number(r.onTimePayments), missed: Number(r.missedPayments), defaults: Number(r.defaults) };
+      setData({ address: res.address, name, rep, invited: ids.length, trust });
+    } catch { setErr("Couldn't read that record. Try again."); } finally { setBusy(false); }
+  }, []);
+  useEffect(() => { if (who) look(who); }, [who, look]);
+  const d = data;
+  const paid = d ? d.rep.onTime + d.rep.missed : 0;
+  const rel = d && paid > 0 ? Math.round((d.rep.onTime / paid) * 100) : null;
+  return (
+    <main className="app">
+      <TopBar wallet={wallet} back="#/app" title="Reputation" sub="On-chain, readable by any app" />
+      <form className="addbar" onSubmit={(e) => { e.preventDefault(); window.location.hash = `#/r/${q.trim()}`; }}>
+        <label htmlFor="rq" className="vh">QIE ID or address</label>
+        <input id="rq" placeholder="QIE ID like ada.qie, or 0x address" value={q} onChange={(e) => setQ(e.target.value)} autoComplete="off" />
+        <button className="pill pill-ink pill-sm" disabled={busy}>{busy ? "Reading…" : "Look up"}</button>
+      </form>
+      {err && <Note kind="error">{err}</Note>}
+      {d && (
+        <>
+          <div className="passport">
+            <div className="passport-top">
+              <span className="avatar av-accent big-av">{(d.name || d.address.slice(2)).charAt(0).toUpperCase()}</span>
+              <div className="grow"><strong className="pp-name">{d.name || short(d.address)}</strong><span className="xs o70">{short(d.address)}</span></div>
+              {d.rep.defaults > 0 ? <span className="pp-flag">{d.rep.defaults} default{d.rep.defaults > 1 ? "s" : ""}</span> : <span className="pp-ok">No defaults</span>}
+            </div>
+            <div className="pp-score">
+              <Dial members={Array.from({ length: 10 }, (_, i) => ({ collected: i < Math.round(d.trust.score / 10) }))} current={-1} size={200} label={`Trust signal ${d.trust.score} of 100`}>
+                <span className="dial-k">Trust signal</span>
+                <span className="dial-v"><CountUp value={d.trust.score} decimals={0} /></span>
+                <span className="dial-u">of 100</span>
+              </Dial>
+            </div>
+            <div className="pp-grid">
+              <div><b><CountUp value={d.rep.completed} decimals={0} /></b><span>circles completed</span></div>
+              <div><b><CountUp value={d.rep.joined} decimals={0} /></b><span>circles joined</span></div>
+              <div><b>{rel == null ? "–" : `${rel}%`}</b><span>payments on time</span></div>
+              <div><b><CountUp value={d.rep.missed} decimals={0} /></b><span>missed payments</span></div>
+            </div>
+          </div>
+          <div className="card pad stack tight">
+            <strong>How the trust signal adds up</strong>
+            {d.trust.parts.map(([k, v]) => <div className="kv sm" key={k}><span className="muted">{k}</span><strong>{v >= 0 ? `+${v}` : v}</strong></div>)}
+          </div>
+          <div className="card pad stack tight">
+            <strong>Any app or contract can read this record</strong>
+            <pre className="code">{`Round(${short(ROUND_ADDRESS)})\n  .reputation(${short(d.address)})\n// → circlesJoined, circlesCompleted,\n//   onTimePayments, missedPayments, defaults`}</pre>
+            <a className="link left" href="#/build">Build on Round</a>
+          </div>
+        </>
+      )}
+      {!d && !err && !busy && <p className="muted sm pad-x">Every wallet that uses Round builds a public savings record: circles completed, payments on time, and defaults. Look anyone up before you invite them.</p>}
+    </main>
+  );
+}
+
+// ───────────────────────── circles explorer ─────────────────────────
+function Explore({ wallet }) {
+  const [list, setList] = useState(null);
+  const [total, setTotal] = useState(null);
+  useEffect(() => {
+    if (!DEPLOYED) { setList([]); return; }
+    (async () => {
+      const n = Number(await roundRead.circleCount());
+      setTotal(n);
+      const ids = Array.from({ length: Math.min(n, 40) }, (_, i) => n - i);
+      const rows = await Promise.all(ids.map(async (id) => {
+        const c = await roundRead.circle(id);
+        return { id, title: c.title, size: Number(c.size), period: Number(c.period), joined: Number(c.joinedCount), status: ["Forming", "Active", "Completed", "Cancelled"][Number(c.status)], contribution: c.contribution, periodLength: Number(c.periodLength) };
+      }));
+      setList(rows);
+    })().catch(() => setList([]));
+  }, []);
+  return (
+    <main className="app">
+      <TopBar wallet={wallet} back="#/app" title="All circles" sub={NETWORK_NAME} />
+      <div className="statrow">
+        <div className="card pad"><span className="muted sm">Circles on Round</span><strong className="statnum">{total ?? "…"}</strong></div>
+        <div className="card pad"><span className="muted sm">Admin keys</span><strong className="statnum">0</strong></div>
+      </div>
+      {list === null && <p className="muted">Reading circles from QIE…</p>}
+      {list?.length === 0 && <div className="card pad"><p>No circles yet. Be the first.</p><a className="pill pill-ink pill-sm" href="#/new">Start a circle</a></div>}
+      <div className="stack stagger">
+        {list?.map((c) => (
+          <a key={c.id} className="card listrow" href={`#/c/${c.id}`}>
+            <MiniDial done={c.status === "Completed" ? c.size : c.period} current={c.status === "Active"} total={c.size} />
+            <div className="grow"><strong>{c.title}</strong><span className="muted sm">#{c.id}, {c.size} members, {fmt(c.contribution)} QUSDC {every(c.periodLength)}</span></div>
+            <span className={c.status === "Active" ? "chip-accent" : "chip-grey"}>{c.status === "Forming" ? `${c.joined}/${c.size} joined` : c.status}</span>
+          </a>
+        ))}
+      </div>
+    </main>
+  );
+}
+
+// ───────────────────────── build on Round ─────────────────────────
+function Build({ wallet }) {
+  const iface = `interface IRound {
+  struct Reputation {
+    uint32 circlesJoined;
+    uint32 circlesCompleted;
+    uint32 onTimePayments;
+    uint32 missedPayments;
+    uint32 defaults;
+  }
+  function reputation(address who) external view returns (Reputation memory);
+  function resolve(string calldata qieId) external view returns (address);
+  function circleCount() external view returns (uint256);
+  function circlesOf(address who) external view returns (uint256[] memory);
+}
+
+// Example: only lend to wallets that finished a circle and never defaulted
+IRound constant ROUND = IRound(${ROUND_ADDRESS});
+function eligible(address who) view returns (bool) {
+  IRound.Reputation memory r = ROUND.reputation(who);
+  return r.circlesCompleted > 0 && r.defaults == 0;
+}`;
+  const js = `import { Contract, JsonRpcProvider } from "ethers";
+const qie = new JsonRpcProvider("https://rpc1mainnet.qie.digital");
+const round = new Contract("${ROUND_ADDRESS}",
+  ["function reputation(address) view returns (tuple(uint32,uint32,uint32,uint32,uint32))",
+   "function resolve(string) view returns (address)"], qie);
+const who = await round.resolve("ada.qie");
+const [joined, completed, onTime, missed, defaults] = await round.reputation(who);`;
+  return (
+    <main className="app wide">
+      <TopBar wallet={wallet} back="#/" title="Build on Round" sub="Open, ownerless, verified" />
+      <h1 className="h1">A savings record any app can use.</h1>
+      <p className="muted lead">Every wallet that saves with Round builds a public record on QIE: circles completed, payments on time, defaults. Lenders, marketplaces and other circles can read it from their own contracts with one call. No API key, no permission.</p>
+      <div className="card pad stack tight">
+        <div className="kv"><span className="muted">Round contract</span><a href={`${EXPLORER}/address/${ROUND_ADDRESS}`} target="_blank" rel="noreferrer"><strong>{short(ROUND_ADDRESS)}</strong></a></div>
+        <div className="kv"><span className="muted">Network</span><strong>{NETWORK_NAME} (chain {CHAIN_ID})</strong></div>
+        <div className="kv"><span className="muted">Source</span><strong>Verified on the explorer</strong></div>
+        <div className="kv"><span className="muted">Owner</span><strong>None</strong></div>
+      </div>
+      <h2 className="h2">Read it from Solidity</h2>
+      <pre className="code">{iface}</pre>
+      <h2 className="h2">Read it from JavaScript</h2>
+      <pre className="code">{js}</pre>
+      <h2 className="h2">Events to index</h2>
+      <div className="card pad stack tight sm">
+        {[["CircleCreated", "id, creator, title"], ["Joined", "id, member, deposit"], ["Contributed", "id, period, member, amount"], ["Payout", "id, period, recipient, amount"], ["CoveredFromDeposit", "id, period, member, amount, forfeited"], ["Defaulted", "id, member"], ["Restitution", "id, from, to, amount"], ["Completed", "id"]].map(([e, a]) => (
+          <div className="kv" key={e}><strong>{e}</strong><span className="muted">{a}</span></div>
+        ))}
+      </div>
+      <p className="muted sm pad-x">For AI agents: a plain-text summary of Round lives at <a href="/llms.txt">/llms.txt</a>, and a machine-readable manifest at <a href="/round.json">/round.json</a>.</p>
     </main>
   );
 }
@@ -933,6 +1180,9 @@ export default function App() {
   if (m) page = <CircleView id={m[1]} wallet={wallet} />;
   else if (route.startsWith("/new")) page = <Create wallet={wallet} />;
   else if (route.startsWith("/deploy")) page = <Deploy wallet={wallet} />;
+  else if (route.startsWith("/r/") || route === "/r") page = <Reputation who={decodeURIComponent(route.slice(3))} wallet={wallet} />;
+  else if (route.startsWith("/circles")) page = <Explore wallet={wallet} />;
+  else if (route.startsWith("/build")) page = <Build wallet={wallet} />;
   else if (route.startsWith("/app") || route.startsWith("/mine")) page = <Home wallet={wallet} />;
   else page = <Landing wallet={wallet} />;
   return <>{page}<GetWallet wallet={wallet} /></>;

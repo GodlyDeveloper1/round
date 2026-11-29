@@ -1,0 +1,24 @@
+{
+  "name": "Round",
+  "description": "Savings circles that enforce themselves: rotating savings circles run by one ownerless contract on QIE mainnet, paid in QUSDC, members invited by QIE ID, missed payments covered by deposits.",
+  "url": "https://round-theta.vercel.app",
+  "chain": { "name": "QIE Mainnet", "chainId": 1990, "rpc": "https://rpc1mainnet.qie.digital", "explorer": "https://mainnet.qie.digital" },
+  "contracts": {
+    "Round": { "address": "0xbCafe605a9D4Df5f20c8509EDE0Fba39E2C41e60", "verified": true, "owner": null },
+    "QUSDC": { "address": "0x3F43DA82eC9A4f5285F10FaF1F26EcA7319E5DA5", "decimals": 6 },
+    "QIEIDFreeNames": "0x8777d01d509D0eA71FB38F88F79867da558d5018",
+    "QIEIDPaidNames": "0xCFBcBCA93c607590b211c81C7DBcdbd7eD6CC6ED"
+  },
+  "read": {
+    "reputation(address)": "circlesJoined, circlesCompleted, onTimePayments, missedPayments, defaults",
+    "resolve(string)": "QIE ID name to address, on-chain",
+    "circle(uint256)": "title, terms, status, current period",
+    "order(uint256)": "payout order",
+    "paidStatus(uint256,uint256)": "who has paid in a period",
+    "circleCount()": "number of circles"
+  },
+  "write": ["createCircle", "join", "contribute", "settle", "withdraw", "cancel"],
+  "fees": "none",
+  "source": "https://github.com/GodlyDeveloper1/round",
+  "docs": "https://round-theta.vercel.app/llms.txt"
+}

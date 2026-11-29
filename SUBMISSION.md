@@ -20,6 +20,14 @@ Round runs the circle as a QIE smart contract:
 - **Members are invited by QIE ID.** The contract resolves `name.qie` on-chain, so the payout order is a list of names people recognise, not hex addresses.
 - **Defaults are public.** Round keeps an on-chain record of circles completed and defaults for every wallet, and a circle can turn away anyone with a recorded default.
 
+## Highlights for judges
+
+- **Live on mainnet, verified, ownerless.** One contract, no admin keys, no fee, source verified on the QIE explorer.
+- **Try the rules yourself.** The landing page's simulator lets you break a circle and watch where every QUSDC goes. It runs the contract's exact settlement logic, and the test suite checks the two agree on random scenarios.
+- **A savings record other apps can use.** Every wallet builds an on-chain reputation (circles completed, on-time payments, defaults). Any QIE app can read it with one call (`#/build` has the code). Savings circles become a credit history.
+- **Reminders that need no server.** Each circle exports its deadlines to the member's calendar, with an alert before each one.
+- **Readable by machines.** `/llms.txt`, `/round.json` and JSON-LD describe Round for AI agents.
+
 ## QIE components used
 
 1. **QUSDC**: the unit for every contribution, deposit and pot.

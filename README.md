@@ -29,6 +29,30 @@ Nobody holds the money: not the creator, and not Round. Funds sit in the contrac
 
 Round keeps an on-chain record for every wallet: `circlesJoined`, `circlesCompleted`, `onTimePayments`, `missedPayments` and `defaults`. Anyone can read it with `reputation(address)`, and a circle can refuse wallets that have a recorded default (`blockDefaulters`).
 
+## What's in the app
+
+| Page | What it does |
+|---|---|
+| Landing (`/`) | Product page with an **interactive rules simulator**: make anyone miss a payment and see exactly where every QUSDC goes. It runs a line-by-line port of the contract's settlement logic, and a test checks it against the real contract. |
+| App (`#/app`) | Your circles, the next payout, deposits held |
+| Start a circle (`#/new`) | Add members by QIE ID or address, reorder, sort by trust signal, set terms |
+| Circle (`#/c/:id`) | Live payout dial, who has paid, pay or join sheets, settle, withdraw, and **"Add every deadline to my calendar"** (an `.ics` file with an alert before each payment) |
+| Reputation (`#/r/:name`) | A wallet's **savings passport**: circles completed, payments on time, missed payments, defaults, trust signal |
+| All circles (`#/circles`) | Every circle on the contract, live from QIE |
+| Build on Round (`#/build`) | Solidity and JavaScript snippets for reading Round's reputation from other apps |
+| Deploy (`#/deploy`) | Keyless deployment from QIE Wallet, on mainnet or free testnet |
+
+For AI agents and crawlers the site also serves [`/llms.txt`](https://round-theta.vercel.app/llms.txt), a machine-readable manifest at [`/round.json`](https://round-theta.vercel.app/round.json), and schema.org JSON-LD.
+
+## Composable reputation
+
+`reputation(address)` is public. Any contract can use a wallet's savings record with one call, for example to lend only to people who finished a circle without defaulting:
+
+```solidity
+IRound.Reputation memory r = IRound(0xbCafe605a9D4Df5f20c8509EDE0Fba39E2C41e60).reputation(who);
+bool eligible = r.circlesCompleted > 0 && r.defaults == 0;
+```
+
 ## QIE integration
 
 | Component | How Round uses it |
@@ -50,7 +74,8 @@ When QIE opens trust scores to apps, the signal will switch to them.
 ```
 contracts/Round.sol           the protocol (one contract, many circles)
 contracts/mocks/Mocks.sol     test-only QUSDC and QIE ID record stores
-test/Round.test.js            22 tests, including a randomized conservation check
+test/Round.test.js            23 tests: every rule, a randomized conservation check, and a check that
+                              the website's rules simulator matches the contract exactly
 contracts/testnet/            testnet-only TestQUSDC (faucet) and TestNames (QIE ID stand-in)
 scripts/deploy.js             CLI deployment (the app's #/deploy page is the keyless way)
 scripts/local-demo.js         local end-to-end fixture

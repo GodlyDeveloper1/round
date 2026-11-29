@@ -1,0 +1,43 @@
+# Round
+
+> Savings circles that enforce themselves. Round runs rotating savings circles (ROSCAs) as one ownerless smart contract on QIE mainnet: members pay a fixed amount of QUSDC each period, one member takes the whole pot each period in a fixed order, and every member posts a deposit that covers missed payments.
+
+Round fixes the one known failure of rotating savings circles: a member who has already collected the pot stops paying, and the members still waiting lose money they already paid in.
+
+## Live
+- App: https://round-theta.vercel.app
+- Contract (QIE mainnet, chain 1990): 0xbCafe605a9D4Df5f20c8509EDE0Fba39E2C41e60
+- Source: fully verified on https://mainnet.qie.digital/address/0xbCafe605a9D4Df5f20c8509EDE0Fba39E2C41e60
+- Code: https://github.com/GodlyDeveloper1/round
+- Owner / admin keys: none
+- Fee: none (members pay only QIE gas)
+
+## How it works
+1. The creator lists members by QIE ID (name.qie). The contract resolves each name on-chain through QIE ID's record stores and locks the payout order.
+2. Each member joins by posting a deposit in QUSDC (1 to 3 periods' shares). The circle starts when the last member joins; if someone doesn't join in time, anyone can cancel and all deposits are refundable.
+3. Each period, when the last share arrives, the contract pays the whole pot to that period's member automatically.
+4. After a deadline anyone can call settle(): missed shares are drawn from the defaulters' deposits so the pot is paid in full.
+5. When the last pot is paid, members withdraw what is left of their deposits.
+
+## Default rules
+- Miss before your turn: your deposit covers your share; your own pot later refills your deposit.
+- Miss after your turn: your deposit is forfeited to the members you owe and a default is recorded on-chain.
+- Deposit runs out: the shortfall is withheld from your own pot and paid to the members you shorted.
+- Not everyone joins: anyone can cancel after the join window; every deposit comes back.
+
+## QIE components used
+- QUSDC (0x3F43DA82eC9A4f5285F10FaF1F26EcA7319E5DA5, 6 decimals): every contribution, deposit and pot.
+- QIE ID: names resolved inside the contract via resolveCurrency(name, "qie") on the free-name store (0x8777d01d509D0eA71FB38F88F79867da558d5018) then the paid-name store (0xCFBcBCA93c607590b211c81C7DBcdbd7eD6CC6ED); reverse lookup in the app via QIE's MCP server.
+- QIE Wallet: EIP-6963 discovery (me.qiewallet), every signature; deployment itself was signed in QIE Wallet.
+- QIEDEX: one-tap route to swap QIE for QUSDC.
+- Trust: QIE ID trust scores are not yet readable by apps (QIE lists Trust Scores 2.0 for Dec 2026), so Round keeps its own on-chain reputation per wallet and shows a transparent trust signal used to order payouts.
+
+## On-chain reputation (composable)
+reputation(address) returns circlesJoined, circlesCompleted, onTimePayments, missedPayments, defaults. Any contract or app can read it with no permission, for example to lend only to wallets that completed a circle without defaulting. Circles can refuse wallets with a recorded default (blockDefaulters).
+
+## Quality
+- 23 automated tests, including a randomized check that money is never lost or created, and a check that the website's rules simulator gives every member exactly the same result as the contract.
+- Pages: landing with an interactive default simulator (#simulate), app (#/app), all circles (#/circles), reputation passport (#/r/name.qie), developer page (#/build), keyless deploy page (#/deploy), free testnet mode (?net=testnet).
+
+## Why it can reach real usage
+Recurring by design: a 6-person monthly circle produces 6 payments and 1 payout every month from 6 wallets for 6 months, and every circle requires inviting other people.

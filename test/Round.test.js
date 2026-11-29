@@ -336,3 +336,38 @@ describe("Testnet helpers", () => {
     expect(await tok.balanceOf(b.address)).to.equal(100_000000n);
   });
 });
+
+describe("Rules simulator (web/src/extras.js) matches the contract", () => {
+  it("gives every member the same result as Round on random miss patterns", async () => {
+    const { simulate } = await import("../web/src/extras.js");
+    const [, a, b, c, d] = await ethers.getSigners();
+    const signers = [a, b, c, d];
+    const token = await (await ethers.getContractFactory("MockQUSDC")).deploy();
+    const names = await (await ethers.getContractFactory("TestNames")).deploy();
+    const round = await (await ethers.getContractFactory("Round")).deploy(token, names, names);
+    for (const s of signers) { await token.mint(s.address, U(100000)); await token.connect(s).approve(round, ethers.MaxUint256); }
+    let seed = 11;
+    const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
+    for (let run = 0; run < 10; run++) {
+      const mult = 1 + (run % 2);
+      const miss = [0, 1, 2, 3].map(() => [0, 1, 2, 3].map(() => rnd() < 0.3));
+      await round.createCircle("sim", ["", "", "", ""], signers.map((s) => s.address),
+        { contribution: U(10), periodLength: 86400, joinWindow: 86400, depositMultiplier: mult, blockDefaulters: false });
+      const id = await round.circleCount();
+      const before = await Promise.all(signers.map((s) => token.balanceOf(s.address)));
+      for (const s of signers) await round.connect(s).join(id);
+      for (let p = 0; p < 4; p++) {
+        let all = true;
+        for (let i = 0; i < 4; i++) { if (!miss[p][i]) await round.connect(signers[i]).contribute(id); else all = false; }
+        if (!all) { await time.increaseTo((await round.deadline(id)) + 1n); await round.settle(id); }
+      }
+      for (const s of signers) { try { await round.connect(s).withdraw(id); } catch (_) {} }
+      const after = await Promise.all(signers.map((s) => token.balanceOf(s.address)));
+      const sim = simulate({ n: 4, C: 10, depositMult: mult, miss });
+      for (let i = 0; i < 4; i++) {
+        expect(Number(after[i] - before[i]) / 1e6).to.equal(sim.members[i].net, `run ${run} member ${i}`);
+        expect((await round.member(id, signers[i].address)).defaulted).to.equal(sim.members[i].defaulted);
+      }
+    }
+  });
+});
