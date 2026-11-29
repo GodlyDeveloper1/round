@@ -666,7 +666,7 @@ function Home({ wallet }) {
 }
 
 // ───────────────────────── create ─────────────────────────
-const PERIODS = [["600", "Every 10 minutes (demo)"], ["86400", "Every day"], ["604800", "Every week"], ["1209600", "Every 2 weeks"], ["2592000", "Every 30 days"]];
+const PERIODS = [["600", "Every 10 minutes (quick trial)"], ["86400", "Every day"], ["604800", "Every week"], ["1209600", "Every 2 weeks"], ["2592000", "Every 30 days"]];
 
 function Create({ wallet }) {
   const [title, setTitle] = useState("");
