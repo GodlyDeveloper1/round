@@ -10,7 +10,6 @@ import { formatUnits } from "ethers";
 const num = (v) => Number(formatUnits(v ?? 0n, 6));
 const QIE_WALLET_URL = "https://qiewallet.me/";
 
-const GITHUB = "https://github.com/GodlyDeveloper1/round";
 const DEPLOYED = !/^0x0+$/.test(ROUND_ADDRESS);
 const ZERO = "0x0000000000000000000000000000000000000000";
 
@@ -307,28 +306,54 @@ function PinnedRotation() {
   );
 }
 
+function useLiveStats() {
+  const [st, setSt] = useState(null);
+  useEffect(() => {
+    if (!DEPLOYED) return;
+    Promise.all([roundRead.circleCount(), qusdcRead.balanceOf(ROUND_ADDRESS)])
+      .then(([n, held]) => setSt({ circles: Number(n), held: num(held) }))
+      .catch(() => {});
+  }, []);
+  return st;
+}
+
+const FAQ = [
+  ["Is Round a bank?", "No. Round is software: a public contract on QIE that holds a circle's money and moves it by fixed rules. Nobody at Round can touch it. Check the rules for group savings where you live."],
+  ["Does Round charge a fee?", "No. Members pay only QIE network gas, a fraction of a cent per payment."],
+  ["What if someone never pays?", "Their deposit covers the missed share so the pot is still paid in full. If they had already collected, the deposit goes to the members they owe and a default is recorded on-chain."],
+  ["Who decides the payout order?", "The person who starts the circle sets it, and the contract locks it. Round shows each member's trust signal, so the people with the strongest record can take the earlier turns."],
+  ["Do I need a QIE ID?", "It's the easiest way to invite people, because the contract looks names up on-chain. Members can also be added by wallet address."],
+  ["What if not everyone joins?", "After the join window anyone can cancel the circle, and every deposit can be withdrawn in full."],
+];
+
 function Landing({ wallet }) {
   useReveal("landing");
   const scrolled = useScrolled();
+  const live = useLiveStats();
   return (
     <main className="landing">
       <header className={`lhead ${scrolled ? "scrolled" : ""}`}>
         <div className="wrap lhead-in">
           <a href="#/" className="brand"><Logo size={30} /><span>Round</span></a>
-          <nav><a href="#how">How it works</a><a href="#rules">The rules</a><a href={GITHUB}>GitHub</a></nav>
-          <a className="pill pill-ink" href="#/app">Open the app</a>
+          <nav><a href="#how">How it works</a><a href="#why">Why Round</a><a href="#safety">Safety</a><a href="#faq">FAQ</a></nav>
+          <a className="pill pill-ink" href="#/app">Launch app</a>
         </div>
       </header>
 
       <section className="hero wrap">
         <div className="hero-copy">
-          <span className="tag fade-in">Live on QIE mainnet</span>
+          <span className="tag fade-in"><i className="live-dot" />Now live on QIE mainnet</span>
           <h1><Rise text="Savings circles that enforce themselves." delay={0.1} /></h1>
           <p className="fade-in d2">Everyone pays in, one person takes the pot each turn. Round holds a deposit from every member, so the people who wait their turn always get paid.</p>
           <div className="row fade-in d3">
             <a className="pill pill-accent pill-lg" href="#/new">Start a circle</a>
-            <a className="pill pill-white pill-lg" href="#how">How it works</a>
+            <a className="pill pill-white pill-lg" href="#how">See how it works</a>
           </div>
+          <ul className="proof fade-in d3">
+            <li><Icon d={I.shield} /> No admin keys</li>
+            <li><Icon d={I.check} /> 0% Round fee</li>
+            <li><Icon d={I.check} /> Verified contract</li>
+          </ul>
         </div>
         <div className="hero-phone fade-in d2"><HeroPhone /></div>
       </section>
@@ -341,17 +366,95 @@ function Landing({ wallet }) {
         </div>
       </div>
 
+      <section className="wrap block oneline" data-reveal>
+        <p className="eyebrowless">In one sentence</p>
+        <h2>Six friends put in <em>250 QUSDC</em> a month. Each month, one of them takes home <em>1,500</em>. Round makes sure the sixth is paid as surely as the first.</h2>
+      </section>
+
       <section className="dark">
         <div className="wrap split">
           <h2 data-reveal>Every circle has one weak spot.</h2>
           <div>
-            <ScrollWords text="Someone takes the pot early, then stops paying. The people still waiting have paid in every week and come up short." />
-            <ScrollWords bright text="Round fixes it. Miss a payment after you've collected, and your deposit pays the people you owe, automatically. No organiser ever holds the money." />
+            <ScrollWords text="Savings circles run on every continent, under dozens of names. They let people save and borrow without a bank. And they all break the same way: someone takes the pot early, then stops paying." />
+            <ScrollWords bright text="The people still waiting have paid in every month and come up short. So people only join circles with people they know, and an organiser holding the cash becomes the risk." />
           </div>
         </div>
       </section>
 
       <PinnedRotation />
+
+      <section id="why" className="wrap block">
+        <h2 data-reveal>A circle, without the risk.</h2>
+        <div className="compare" data-reveal>
+          <div className="compare-col">
+            <h3>The usual way</h3>
+            <ul>
+              <li>An organiser holds the cash</li>
+              <li>A member who collects early can walk away</li>
+              <li>The last in line carries all the risk</li>
+              <li>You can only trust people you already know</li>
+              <li>The record lives in a notebook or a group chat</li>
+            </ul>
+          </div>
+          <div className="compare-col on">
+            <h3>With Round</h3>
+            <ul>
+              <li>A public contract holds the money, nobody else</li>
+              <li>Walking away costs the deposit, paid to those owed</li>
+              <li>Every pot is paid in full, first turn to last</li>
+              <li>QIE ID names and an on-chain record show who's reliable</li>
+              <li>The schedule and every payment are on QIE for anyone to check</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section className="wrap block">
+        <h2 data-reveal>Built on QIE's identity and money layers.</h2>
+        <p className="lead-l" data-reveal>Not a logo wall. Each piece of QIE does a job inside the contract.</p>
+        <div className="layers">
+          <div className="layer" data-reveal><span className="layer-k">QIE ID</span><h3>Members by name</h3><p>The contract resolves every <b>name.qie</b> on-chain when a circle is created, then locks the payout order.</p></div>
+          <div className="layer" data-reveal><span className="layer-k">QUSDC</span><h3>Dollars, not volatility</h3><p>Every share, deposit and pot is QUSDC, so a 250 pot is worth 250 when it's your turn.</p></div>
+          <div className="layer" data-reveal><span className="layer-k">QIE Wallet</span><h3>Every signature yours</h3><p>Members join, pay and withdraw from their own wallet. Round never holds keys.</p></div>
+          <div className="layer" data-reveal><span className="layer-k">QIEDEX</span><h3>One tap to top up</h3><p>Short on QUSDC? Swap QIE for it on QIEDEX straight from the payment screen.</p></div>
+          <div className="layer wide" data-reveal><span className="layer-k">Trust</span><h3>Earlier turns go to the most reliable</h3><p>Early turns are effectively loans from everyone after them. Round keeps an on-chain record of circles completed and defaults for every wallet, shows a trust signal for each invitee, and can turn away anyone with a recorded default. It will use QIE ID trust scores as soon as they open to apps.</p></div>
+        </div>
+      </section>
+
+      <section id="safety" className="wrap block">
+        <div className="safety" data-reveal>
+          <div>
+            <h2>Nobody can run off with the pot.</h2>
+            <p>Not a member, not the person who started the circle, not us. Round's rules are code on QIE mainnet, and anyone can read them.</p>
+            <a className="link" href={`${EXPLORER}/address/${ROUND_ADDRESS}`} target="_blank" rel="noreferrer">Read the verified contract on the QIE explorer</a>
+          </div>
+          <ul>
+            <li><b>0</b><span>admin keys or owner functions</span></li>
+            <li><b>100%</b><span>of each pot paid to members, no Round fee</span></li>
+            <li><b>22</b><span>automated tests, including a randomised check that money is never lost or created</span></li>
+            <li><b>1</b><span>public contract holding every circle, source verified</span></li>
+          </ul>
+        </div>
+      </section>
+
+      <section className="wrap block">
+        <h2 data-reveal>Built for money that moves every month.</h2>
+        <div className="uses">
+          {[["Families", "A monthly pot for school fees, rent or a big repair, taken in turns."], ["Coworkers", "Payday circles where everyone saves and one person gets a lump sum each month."], ["Friends abroad", "Circles that span countries, settled in dollars, with no organiser holding cash."], ["Small traders", "Rotating capital to restock or expand, from people you already trade with."]].map(([h, t]) => (
+            <div className="use" key={h} data-reveal><h3>{h}</h3><p>{t}</p></div>
+          ))}
+        </div>
+        <p className="recurring" data-reveal><b>Recurring by design.</b> A six-person monthly circle makes six payments and one payout every month, from six different wallets, for six months straight.</p>
+      </section>
+
+      <section className="wrap block">
+        <div className="livebar" data-reveal>
+          <div><span className="live-k"><i className="live-dot" />On QIE mainnet now</span><a className="link" href={`${EXPLORER}/address/${ROUND_ADDRESS}`} target="_blank" rel="noreferrer">{short(ROUND_ADDRESS)}</a></div>
+          <div><b>{live ? live.circles : "…"}</b><span>circles created</span></div>
+          <div><b>{live ? live.held.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "…"}</b><span>QUSDC held in circles</span></div>
+          <div><b>29 Nov 2026</b><span>launched</span></div>
+        </div>
+      </section>
 
       <section id="rules" className="wrap block">
         <div className="rules" data-reveal>
@@ -365,15 +468,34 @@ function Landing({ wallet }) {
         </div>
       </section>
 
+      <section id="faq" className="wrap block">
+        <h2 data-reveal>Questions</h2>
+        <div className="faq">
+          {FAQ.map(([q, a]) => <details key={q} data-reveal><summary>{q}</summary><p>{a}</p></details>)}
+        </div>
+      </section>
+
+      <section className="wrap block">
+        <div className="next" data-reveal>
+          <h2>What's next</h2>
+          <ol>
+            <li><b>QIE ID trust scores</b>Payout order and entry checks from QIE's own scores, when apps can read them.</li>
+            <li><b>Reminders</b>A nudge before each deadline, so nobody misses by accident.</li>
+            <li><b>Bid circles</b>Members bid for early turns, a common variant of savings circles.</li>
+          </ol>
+        </div>
+      </section>
+
       <section className="wrap block cta" data-reveal>
         <h2>Start your circle in a minute.</h2>
         <div className="row"><a className="pill pill-accent pill-lg" href="#/new">Start a circle</a>{!wallet.account && <button className="pill pill-white pill-lg" onClick={wallet.connect}>Connect QIE Wallet</button>}</div>
       </section>
 
       <footer className="wrap lfoot">
-        <span>Built on QIE with QUSDC, QIE ID and QIE Wallet.</span>
-        {DEPLOYED && <a href={`${EXPLORER}/address/${ROUND_ADDRESS}`}>Contract {short(ROUND_ADDRESS)}</a>}
-        <a href={GITHUB}>Source on GitHub</a>
+        <a href="#/" className="brand"><Logo size={24} /><span>Round</span></a>
+        <span>Savings circles that enforce themselves. Built on QIE.</span>
+        <a href={`${EXPLORER}/address/${ROUND_ADDRESS}`} target="_blank" rel="noreferrer">Verified contract</a>
+        <a href="#/app">Launch app</a>
       </footer>
     </main>
   );
