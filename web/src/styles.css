@@ -376,3 +376,6 @@ a.plain { text-decoration: none; } a.plain:hover { color: var(--accent); }
 @media (max-width: 900px) { .sim { grid-template-columns: 1fr; } }
 
 .lognote { display: block; font-size: 12.5px; color: var(--muted); margin-top: 3px; line-height: 1.45; }
+
+.recv { background: var(--bg); display: flex; flex-direction: column; gap: 4px; }
+.recv small { font-size: 16px; font-weight: 700; }

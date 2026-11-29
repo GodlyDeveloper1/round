@@ -304,3 +304,63 @@ export async function claimTestName(raw) {
   await tx.wait();
   return name;
 }
+
+// ── Get QUSDC (QIEDEX) ──
+// Swaps go straight to QIEDEX's own router (a Uniswap V2 router; WETH() = WQIE). Round never holds the funds:
+// the user signs every step in QIE Wallet and the QUSDC lands in their own wallet.
+export const DEX_ROUTER = "0x08cd2e72e156D8563B4351eb4065C262A9f553Ef";
+export const WQIE = "0x0087904D95BEe9E5F24dc8852804b547981A9139";
+const routerAbi = [
+  "function getAmountsOut(uint256 amountIn, address[] path) view returns (uint256[])",
+  "function swapExactETHForTokens(uint256 amountOutMin, address[] path, address to, uint256 deadline) payable returns (uint256[])",
+  "function swapExactTokensForTokens(uint256 amountIn, uint256 amountOutMin, address[] path, address to, uint256 deadline) returns (uint256[])",
+];
+const PATH = [WQIE, QUSDC];
+export const parseQie = (s) => parseUnits(String(s || "0"), 18);
+export const fmtQie = (v) => Number(formatUnits(v, 18)).toLocaleString("en-US", { maximumFractionDigits: 4 });
+
+export async function dexBalances(owner) {
+  const wqie = new Contract(WQIE, erc20Abi, read);
+  const [qie, w, q] = await Promise.all([read.getBalance(owner), wqie.balanceOf(owner), qusdcRead.balanceOf(owner)]);
+  return { qie, wqie: w, qusdc: q };
+}
+
+export async function quoteQusdc(amountIn) {
+  if (!amountIn || amountIn <= 0n) return 0n;
+  const router = new Contract(DEX_ROUTER, routerAbi, read);
+  const out = await router.getAmountsOut(amountIn, PATH);
+  return out[1];
+}
+
+/** from: "QIE" (native) or "WQIE". slippageBps: e.g. 200 = 2%. Returns the receipt. */
+export async function swapForQusdc({ from, amountIn, slippageBps = 200, onStep }) {
+  const p = injected();
+  await ensureQie(p);
+  const bp = new BrowserProvider(p);
+  bp.pollingInterval = 1500;
+  const signer = await bp.getSigner();
+  const owner = await signer.getAddress();
+  const router = new Contract(DEX_ROUTER, routerAbi, signer);
+  const quoted = await quoteQusdc(amountIn);
+  const minOut = (quoted * BigInt(10000 - slippageBps)) / 10000n;
+  const deadline = BigInt(Math.floor(Date.now() / 1000) + 1200);
+  let tx;
+  try {
+    if (from === "QIE") {
+      onStep?.("Confirm the swap in QIE Wallet");
+      tx = await router.swapExactETHForTokens(minOut, PATH, owner, deadline, { value: amountIn, gasLimit: 250000n });
+    } else {
+      const wqie = new Contract(WQIE, erc20Abi, signer);
+      if ((await wqie.allowance(owner, DEX_ROUTER)) < amountIn) {
+        onStep?.("Approve WQIE in QIE Wallet");
+        await (await wqie.approve(DEX_ROUTER, amountIn)).wait();
+      }
+      onStep?.("Confirm the swap in QIE Wallet");
+      tx = await router.swapExactTokensForTokens(amountIn, minOut, PATH, owner, deadline, { gasLimit: 250000n });
+    }
+  } catch (e) { throw new Error(explain(e)); }
+  onStep?.("Waiting for QIE to confirm");
+  const r = await tx.wait();
+  if (r.status !== 1) throw new Error("The swap didn't go through. Nothing was spent except gas.");
+  return r;
+}

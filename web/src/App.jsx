@@ -6,6 +6,7 @@ import {
   ROUND_ADDRESS, EXPLORER, DEX_URL, connect, injected, resolveName, reverseName,
   trustSignal, loadCircle, roundRead, qusdcRead, signerContracts, withAllowance, fmt, toUnits, short,
   deployRound, rememberAddress, CHAIN_ID, isQieWallet, IS_TESTNET, NETWORK, NETWORK_NAME, switchNetwork, testFaucet, claimTestName, QUSDC,
+  dexBalances, quoteQusdc, swapForQusdc, parseQie, fmtQie, DEX_ROUTER,
 } from "./chain.js";
 import { formatUnits } from "ethers";
 const num = (v) => Number(formatUnits(v ?? 0n, 6));
@@ -649,6 +650,7 @@ function Home({ wallet }) {
           </div>
 
           <div className="quick">
+            <a href="#/get-qusdc" className="card quickcard"><Icon d={I.plus} /><span><strong>Get QUSDC</strong><small>Swap QIE in one step</small></span></a>
             <a href="#/circles" className="card quickcard"><Icon d={I.search} /><span><strong>Explore circles</strong><small>Every circle on QIE, live</small></span></a>
             <a href={`#/r/${wallet.name || wallet.account}`} className="card quickcard"><Icon d={I.shield} /><span><strong>My reputation</strong><small>Your on-chain record</small></span></a>
           </div>
@@ -894,7 +896,7 @@ function CircleView({ id, wallet }) {
       {actionErr && <Note kind="error">{actionErr}</Note>}
       {done && <Note kind="ok">{done}</Note>}
       {mine && wallet.balance != null && wallet.balance < (c.status === "Forming" ? c.deposit : c.contribution) && (c.status === "Forming" || c.status === "Active") && (
-        <Note>You need more QUSDC. <a href={DEX_URL} target="_blank" rel="noreferrer">Swap QIE for QUSDC on QIEDEX</a>.</Note>
+        <Note>You need more QUSDC. <a href="#/get-qusdc">Swap QIE for QUSDC here</a>, in one step.</Note>
       )}
 
       <div className="sticky-cta stack tight">
@@ -1051,6 +1053,70 @@ function Explore({ wallet }) {
   );
 }
 
+// ───────────────────────── get QUSDC ─────────────────────────
+function GetQusdc({ wallet }) {
+  const [from, setFrom] = useState("QIE");
+  const [amount, setAmount] = useState("");
+  const [bal, setBal] = useState(null);
+  const [quote, setQuote] = useState(null);
+  const [step, setStep] = useState("");
+  const [err, setErr] = useState("");
+  const [done, setDone] = useState(null);
+  const refresh = useCallback(() => { if (wallet.account) dexBalances(wallet.account).then(setBal).catch(() => {}); }, [wallet.account]);
+  useEffect(refresh, [refresh]);
+  useEffect(() => {
+    setQuote(null);
+    let ok = true;
+    const t = setTimeout(async () => {
+      try { const v = parseQie(amount); if (v > 0n) { const q = await quoteQusdc(v); if (ok) setQuote(q); } } catch { if (ok) setQuote(null); }
+    }, 250);
+    return () => { ok = false; clearTimeout(t); };
+  }, [amount]);
+  const have = bal ? (from === "QIE" ? bal.qie : bal.wqie) : null;
+  const gasReserve = parseQie("0.5");
+  const max = have == null ? null : from === "QIE" ? (have > gasReserve ? have - gasReserve : 0n) : have;
+  let amt = 0n; try { amt = parseQie(amount); } catch {}
+  const tooMuch = max != null && amt > max;
+  const go = async () => {
+    setErr(""); setDone(null);
+    try {
+      const r = await swapForQusdc({ from, amountIn: amt, slippageBps: 200, onStep: setStep });
+      setDone(r.hash); setAmount(""); refresh();
+    } catch (e) { setErr(e.message || String(e)); }
+    setStep("");
+  };
+  return (
+    <main className="app">
+      <TopBar wallet={wallet} back="#/app" title="Get QUSDC" sub="Swap QIE on QIEDEX" />
+      <div className="card pad stack">
+        <div className="seg" role="group" aria-label="Pay with">
+          {["QIE", "WQIE"].map((t) => <button key={t} className={from === t ? "on" : ""} onClick={() => setFrom(t)}>{t}</button>)}
+        </div>
+        <label className="field"><span>You pay ({from})</span>
+          <input inputMode="decimal" placeholder="0.0" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ""))} />
+        </label>
+        <div className="row between muted sm">
+          <span>Balance: {have == null ? (wallet.account ? "…" : "connect to see") : `${fmtQie(have)} ${from}`}</span>
+          {max != null && max > 0n && <button className="link" onClick={() => setAmount(formatUnitsQie(max))}>Use max{from === "QIE" ? " (keeps 0.5 QIE for gas)" : ""}</button>}
+        </div>
+        <div className="card pad recv">
+          <span className="muted sm">You receive about</span>
+          <strong className="statnum">{quote == null ? "0.00" : fmt(quote)} <small className="muted">QUSDC</small></strong>
+          <span className="muted sm">At least {quote == null ? "0.00" : fmt((quote * 98n) / 100n)} QUSDC, or the swap cancels itself (2% slippage).</span>
+        </div>
+        {bal && <p className="muted sm">Your QUSDC: <strong>{fmt(bal.qusdc)}</strong></p>}
+      </div>
+      {err && <Note kind="error">{err}</Note>}
+      {done && <Note kind="ok">Swapped. <a href={`${EXPLORER}/tx/${done}`} target="_blank" rel="noreferrer">View on the explorer</a>, or <a href="#/new">start a circle</a>.</Note>}
+      <Note>Your swap goes straight to QIEDEX's router (<a href={`${EXPLORER}/address/${DEX_ROUTER}`} target="_blank" rel="noreferrer">{short(DEX_ROUTER)}</a>). Round never holds your funds, and you approve every step in QIE Wallet.</Note>
+      <button className="pill pill-ink pill-block pill-lg sticky-cta" disabled={!!step || (wallet.account && (amt === 0n || tooMuch || quote == null))} onClick={wallet.account ? go : wallet.connect}>
+        {step || (!wallet.account ? "Connect QIE Wallet" : tooMuch ? `Not enough ${from}` : amt === 0n ? "Enter an amount" : `Swap for ${quote == null ? "…" : fmt(quote)} QUSDC`)}
+      </button>
+    </main>
+  );
+}
+const formatUnitsQie = (v) => { const s = formatUnits(v, 18); return s.includes(".") ? s.replace(/(\.\d{0,6}).*$/, "$1").replace(/\.$/, "") : s; };
+
 // ───────────────────────── build on Round ─────────────────────────
 function Build({ wallet }) {
   const iface = `interface IRound {
@@ -1183,6 +1249,7 @@ export default function App() {
   else if (route.startsWith("/r/") || route === "/r") page = <Reputation who={decodeURIComponent(route.slice(3))} wallet={wallet} />;
   else if (route.startsWith("/circles")) page = <Explore wallet={wallet} />;
   else if (route.startsWith("/build")) page = <Build wallet={wallet} />;
+  else if (route.startsWith("/get-qusdc")) page = <GetQusdc wallet={wallet} />;
   else if (route.startsWith("/app") || route.startsWith("/mine")) page = <Home wallet={wallet} />;
   else page = <Landing wallet={wallet} />;
   return <>{page}<GetWallet wallet={wallet} /></>;
